@@ -1,0 +1,307 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         String   @id @default(uuid())
+  nom        String
+  prenom     String
+  email      String   @unique
+  motDePasse String
+  role       String   @default("etudiant") // 'etudiant', 'enseignant', 'admin', 'direction', 'candidat'
+  statut     Boolean  @default(true)
+  telephone  String?
+}
+
+model Departement {
+  id          String       @id @default(uuid())
+  nom         String
+  enseignants Enseignant[]
+}
+
+model Specialite {
+  id      String   @id @default(uuid())
+  libelle String
+  niveaux Niveau[]
+}
+
+model Niveau {
+  id           String      @id @default(uuid())
+  libelle      String
+  specialiteId String?
+  specialite   Specialite? @relation(fields: [specialiteId], references: [id])
+  groupes      Groupe[]
+  cours        Cours[]
+}
+
+model Groupe {
+  id        String       @id @default(uuid())
+  nom       String
+  niveauId  String?
+  niveau    Niveau?      @relation(fields: [niveauId], references: [id])
+  students  Student[]
+  cours     Cours[]
+  alerts    Alert[]
+}
+
+model Enseignant {
+  id            String       @id @default(uuid())
+  nom           String
+  prenom        String
+  email         String       @unique
+  motDePasse    String
+  role          String       @default("enseignant")
+  grade         String?
+  chargeHoraire Int?
+  telephone     String?
+  isActive      Boolean      @default(true)
+  statut        Boolean      @default(true)
+  departementId String?
+  departement   Departement? @relation(fields: [departementId], references: [id])
+  cours         Cours[]
+  alerts        Alert[]
+}
+
+model Student {
+  id                 String    @id @default(uuid())
+  nom                String
+  prenom             String
+  email              String    @unique
+  motDePasse         String
+  CIN                String?
+  role               String    @default("etudiant")
+  statut             String?
+  telephone          String?
+  anneeUniversitaire String?
+  isActive           Boolean   @default(true)
+  groupeId           String?
+  groupe             Groupe?   @relation(fields: [groupeId], references: [id])
+  absences           Absence[]
+  notes              Note[]
+}
+
+model Cours {
+  id           String     @id @default(uuid())
+  intitule     String
+  type         String // 'cours', 'TD', 'TP'
+  dateHeure    DateTime
+  duree        Int
+  credits      Int?
+  enseignantId String
+  enseignant   Enseignant @relation(fields: [enseignantId], references: [id])
+  groupeId     String
+  groupe       Groupe     @relation(fields: [groupeId], references: [id])
+  niveauId     String?
+  niveau       Niveau?    @relation(fields: [niveauId], references: [id])
+  absences     Absence[]
+  notes        Note[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Absence {
+  id         String   @id @default(uuid())
+  etudiantId String
+  student    Student  @relation(fields: [etudiantId], references: [id])
+  coursId    String
+  cours      Cours    @relation(fields: [coursId], references: [id])
+  date       DateTime
+  justifiee  Boolean  @default(false)
+  type       String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Note {
+  id                 String   @id @default(uuid())
+  etudiantId         String
+  student            Student  @relation(fields: [etudiantId], references: [id])
+  coursId            String
+  cours              Cours    @relation(fields: [coursId], references: [id])
+  valeur             Float
+  session            String   @default("ordinaire") // 'ordinaire', 'rattrapage'
+  semestre           Int?
+  anneeUniversitaire String?
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model Alert {
+  id           String     @id @default(uuid())
+  titre        String
+  contenu      String
+  type         String     @default("annonce") // 'annonce', 'notification'
+  isActive     Boolean    @default(true)
+  enseignantId String
+  enseignant   Enseignant @relation(fields: [enseignantId], references: [id])
+  groupeId     String?
+  groupe       Groupe?    @relation(fields: [groupeId], references: [id])
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model PasswordReset {
+  id        String   @id @default(uuid())
+  email     String
+  code      String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ── Minyar Services (Candidats, Recrutements, Partenariats) ──
+
+model Candidat {
+  id               String            @id @default(uuid())
+  nom              String
+  prenom           String
+  email            String            @unique
+  telephone        String
+  motDePasse       String
+  passwordHint     String?
+  statut           Boolean           @default(true)
+  CIN              String            @unique
+  dateInscription  DateTime          @default(now())
+  documents        Document[]
+  candidatures     Candidature[]
+  candidatureStages CandidatureStage[]
+  evaluationResults EvaluationResult[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+}
+
+model Document {
+  id             String    @id @default(uuid())
+  type           String    // 'ATTESTATION', 'RELEVE_NOTES', 'CONVENTION', 'RAPPORT_PFE'
+  dateGeneration DateTime  @default(now())
+  fichierURL     String
+  candidatId     String
+  candidat       Candidat  @relation(fields: [candidatId], references: [id])
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Poste {
+  id               String            @id @default(uuid())
+  titre            String
+  grade            String            // 'Assistant', 'Maître Assistant', etc.
+  description      String?
+  statut           Boolean           @default(true)
+  candidatures     Candidature[]
+  evaluationResults EvaluationResult[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+}
+
+model Candidature {
+  id               String            @id @default(uuid())
+  posteId          String
+  poste            Poste             @relation(fields: [posteId], references: [id])
+  candidatId       String
+  candidat         Candidat          @relation(fields: [candidatId], references: [id])
+  statut           String            @default("NOUVEAU") // 'NOUVEAU', 'INCOMPLET', 'EN_ETUDE', 'ACCEPTE', 'REFUSE'
+  remarques        String?
+  documents        DocCandidature[]
+  evaluationResults EvaluationResult[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+}
+
+model DocCandidature {
+  id             String      @id @default(uuid())
+  type           String      // 'DIPLOME', 'RELEVE_NOTES', 'CV', etc.
+  fichierURL     String
+  dateDepot      DateTime    @default(now())
+  candidatureId  String
+  candidature    Candidature @relation(fields: [candidatureId], references: [id])
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+}
+
+model EvaluationResult {
+  id             String      @id @default(uuid())
+  posteId        String
+  poste          Poste       @relation(fields: [posteId], references: [id])
+  candidatureId  String
+  candidature    Candidature @relation(fields: [candidatureId], references: [id])
+  candidatId     String
+  candidat       Candidat    @relation(fields: [candidatId], references: [id])
+  score          Float?
+  decision       String      @default("EN_ETUDE") // 'ACCEPTE', 'REFUSE', 'EN_ETUDE', 'INCOMPLET'
+  commentaire    String?
+  pointsForts    String[]
+  pointsFaibles  String[]
+  emailEnvoye    Boolean     @default(false)
+  cloture        Boolean     @default(false)
+  rang           Int?
+  estChoisi      Boolean     @default(false)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([posteId, score(sort: Desc)])
+}
+
+model Partenaire {
+  id             String      @id @default(uuid())
+  nom            String
+  secteur        String
+  email          String      @unique
+  telephone      String
+  adresse        String
+  siteWeb        String?
+  type           String      // 'ENTREPRISE', 'LABORATOIRE', 'ORGANISME', 'ASSOCIATION'
+  statut         Boolean     @default(true)
+  offresStages   OffreStage[]
+  opportunites   Opportunite[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+}
+
+model OffreStage {
+  id                String      @id @default(uuid())
+  intitule          String
+  description       String
+  dateDebut         DateTime
+  dateFin           DateTime
+  partenaireId      String
+  partenaire        Partenaire  @relation(fields: [partenaireId], references: [id])
+  placesDisponibles Int
+  statut            String      @default("OUVERTE") // 'OUVERTE', 'FERMEE', 'POURVUE'
+  candidaturesStages CandidatureStage[]
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+}
+
+model CandidatureStage {
+  id              String      @id @default(uuid())
+  etudiantId      String
+  etudiant        Candidat    @relation(fields: [etudiantId], references: [id])
+  offreStageId    String
+  offreStage      OffreStage  @relation(fields: [offreStageId], references: [id])
+  dateCandidature DateTime    @default(now())
+  statut          String      @default("EN_ATTENTE") // 'EN_ATTENTE', 'ACCEPTEE', 'REFUSEE'
+  motivation      String
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model Opportunite {
+  id             String      @id @default(uuid())
+  titre          String
+  description    String
+  type           String      // 'FORMATION', 'RECHERCHE', 'EVENEMENT', 'PROJET', 'AUTRE'
+  dateDebut      DateTime
+  dateFin        DateTime?
+  partenaireId   String
+  partenaire     Partenaire  @relation(fields: [partenaireId], references: [id])
+  statut         String      @default("PLANIFIEE") // 'PLANIFIEE', 'EN_COURS', 'TERMINEE', 'ANNULEE'
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+}

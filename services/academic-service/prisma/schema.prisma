@@ -1,0 +1,47 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Cours {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  intitule      String
+  type          String
+  dateHeure     DateTime
+  duree         Int
+  credits       Int?
+  enseignantId  String   @db.ObjectId
+  groupeId      String   @db.ObjectId
+  niveauId      String?  @db.ObjectId
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Note {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  etudiantId        String   @db.ObjectId
+  coursId           String   @db.ObjectId
+  valeur            Float
+  session           String   @default("ordinaire")
+  semestre          Int?
+  anneeUniversitaire String?
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model Absence {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  etudiantId String  @db.ObjectId
+  coursId   String   @db.ObjectId
+  date      DateTime
+  justifiee Boolean  @default(false)
+  type      String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

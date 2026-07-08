@@ -1,0 +1,101 @@
+_format_version: "3.0"
+_transform: true
+
+services:
+  - name: user-service
+    url: http://user-service:3002
+    routes:
+      - name: user-routes
+        paths:
+          - /api/users
+          - /api/students
+          - /api/enseignants
+        strip_path: false
+
+  - name: academic-service
+    url: http://academic-service:3003
+    routes:
+      - name: academic-routes
+        paths:
+          - /api/cours
+          - /api/notes
+          - /api/absences
+        strip_path: false
+
+  - name: notification-service
+    url: http://notification-service:3004
+    routes:
+      - name: notification-routes
+        paths:
+          - /api/alerts
+        strip_path: false
+
+  - name: candidats-service
+    url: http://candidats-service:5010
+    routes:
+      - name: candidats-routes
+        paths:
+          - /api/candidats
+        strip_path: false
+
+  - name: recrutement-service
+    url: http://recrutement-service:5020
+    routes:
+      - name: recrutement-routes
+        paths:
+          - /api/candidatures
+          - /api/postes
+        strip_path: false
+
+  - name: partenariats-service
+    url: http://partenariats-service:5030
+    routes:
+      - name: partenariats-routes
+        paths:
+          - /api/partenaires
+          - /api/offres-stages
+          - /api/candidatures-stage
+          - /api/opportunites
+        strip_path: false
+
+
+  - name: copilote-service
+    url: http://copilote-service:3005
+    routes:
+      - name: copilote-routes
+        paths:
+          - /api/copilote
+        strip_path: true
+
+  - name: risk-agent-service
+    url: http://risk-agent-service:3006
+    routes:
+      - name: risk-routes
+        paths:
+          - /api/risk
+        strip_path: false
+
+plugins:
+  - name: cors
+    config:
+      origins:
+        - "*"
+      methods:
+        - GET
+        - POST
+        - PUT
+        - PATCH
+        - DELETE
+        - OPTIONS
+      headers:
+        - Accept
+        - Accept-Version
+        - Content-Length
+        - Content-MD5
+        - Content-Type
+        - Date
+        - Authorization
+      exposed_headers:
+        - Authorization
+      credentials: true
+      max_age: 3600
