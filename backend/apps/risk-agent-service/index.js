@@ -12,9 +12,7 @@ const PORT = process.env.PORT || 3006;
 app.use(cors());
 app.use(express.json());
 
-if (process.env.USE_MOCK_DATA === 'true') {
-  console.log('[risk-agent] Using in-memory mock data (USE_MOCK_DATA=true)');
-}
+console.log('[risk-agent] Using real backend data from the CRM API');
 
 // Routes
 app.use('/risk', riskRouter);

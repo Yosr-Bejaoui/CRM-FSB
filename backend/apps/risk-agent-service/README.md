@@ -13,7 +13,7 @@ The Risk Agent Service is a background service that automatically identifies at-
 - **Email Alerts**: Automated notification to at-risk students
 - **AI-Powered Messages**: Uses Groq API for personalized email content
 - **Configurable Thresholds**: Customizable risk criteria
-- **Mock Data Mode**: Development mode without database dependency
+- **Real Data Mode**: Pulls student, note, and absence data from the backend APIs
 - **Manual Triggers**: On-demand risk checks via API
 
 ## Tech Stack
@@ -37,7 +37,7 @@ Create a `.env` file in the service directory:
 
 ```env
 PORT=3006
-USE_MOCK_DATA=true  # Set to false for real database
+RISK_AGENT_BACKEND_URL=http://localhost:5000
 RISK_SCHEDULER_ENABLED=true  # Set to false to disable scheduled runs
 
 # SMTP Configuration (for email alerts)
@@ -173,12 +173,12 @@ RISK_SCHEDULER_ENABLED=false
 6. Log Results
 ```
 
-## Mock Data
+## Real Data Flow
 
-When using `USE_MOCK_DATA=true`, the service uses pre-populated student data from `src/data/mockStudents.js`. This includes:
-- Student information (names, emails, groups)
-- Academic records (grades, absences)
-- Simulated risk scenarios
+The service reads live data from the backend APIs:
+- Student information from `/api/students`
+- Grades from `/api/notes/student/:id`
+- Absences from `/api/absences/student/:id`
 
 ## Integration
 

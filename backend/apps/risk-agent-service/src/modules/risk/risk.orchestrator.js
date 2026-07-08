@@ -5,32 +5,71 @@
 // so both paths behave identically.
 // ============================================================
 
-import { mockStudents } from '../../data/mockStudents.js';
-import { detectAtRiskStudents } from '../../services/riskEngine.js';
+import { evaluateStudent } from '../../services/riskEngine.js';
 import { generateRiskEmailBody } from '../../services/groqClient.js';
 import { sendRiskAlertEmail } from '../../services/mailer.js';
 
-/**
- * Fetches the student dataset to evaluate.
- * Phase 1: mock data. Phase 2: replace this with HTTP calls to
- * academic-service (notes + absences) joined with user-service (email).
- *
- * NOTE: process.env.USE_MOCK_DATA is read here, inside the function,
- * rather than as a module-level constant. ES module imports are
- * resolved before index.js's dotenv.config() call runs, so a
- * top-level constant would freeze to `false` regardless of .env.
- */
-async function loadStudents() {
-  const useMockData = process.env.USE_MOCK_DATA === 'true';
+const DEFAULT_BASE_URL = process.env.RISK_AGENT_BACKEND_URL || 'http://localhost:5000';
 
-  if (useMockData) {
-    return mockStudents;
+async function fetchJson(url, fetchImpl = globalThis.fetch) {
+  try {
+    const response = await fetchImpl(url);
+
+    if (!response || !response.ok) {
+      const bodyText = await response?.text?.().catch(() => '');
+      throw new Error(`Backend returned ${response?.status || 'unknown'} for ${url}${bodyText ? `: ${bodyText}` : ''}`);
+    }
+
+    return response.json();
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Backend returned')) {
+      throw error;
+    }
+
+    const cause = error?.cause?.code || error?.code || error?.message || String(error);
+    throw new Error(`Unable to reach the CRM backend at ${url}. Make sure the backend is running and reachable at the configured URL. Details: ${cause}`);
+  }
+}
+
+/**
+ * Fetches the student dataset to evaluate from the real backend.
+ */
+export async function loadStudents(options = {}) {
+  const baseUrl = options.baseUrl || DEFAULT_BASE_URL;
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
+
+  if (!fetchImpl) {
+    throw new Error('No fetch implementation available for real data loading');
   }
 
-  // TODO Phase 2: call academic-service + user-service over HTTP
-  // and merge into the same shape mockStudents currently provides:
-  // { id, nom, prenom, email, notes: number[], absences: number }
-  throw new Error('Non-mock data source not implemented yet. Set USE_MOCK_DATA=true.');
+  const candidateEndpoints = [`${baseUrl}/api/risk/students`, `${baseUrl}/api/students`];
+  let lastError;
+
+  for (const endpoint of candidateEndpoints) {
+    try {
+      const studentsResponse = await fetchJson(endpoint, fetchImpl);
+      const students = Array.isArray(studentsResponse) ? studentsResponse : [];
+
+      return students
+        .filter((student) => student && (student.id || student._id))
+        .map((student) => ({
+          id: student.id || student._id,
+          nom: student.nom,
+          prenom: student.prenom,
+          email: student.email,
+          notes: Array.isArray(student.notes) ? student.notes : [],
+          absences: Number(student.absences || 0),
+        }));
+    } catch (error) {
+      lastError = error;
+      const message = error?.message || '';
+      if (!message.includes('Backend returned 404') && !message.includes('Not Found')) {
+        throw error;
+      }
+    }
+  }
+
+  throw lastError || new Error('Unable to load students from the CRM backend');
 }
 
 /**
@@ -38,7 +77,8 @@ async function loadStudents() {
  */
 export async function runRiskCheck() {
   const students = await loadStudents();
-  const atRiskStudents = detectAtRiskStudents(students);
+  const evaluatedStudents = students.map((student) => evaluateStudent(student));
+  const atRiskStudents = evaluatedStudents.filter((student) => student.isAtRisk);
 
   console.log(`[risk-agent] Checked ${students.length} students, ${atRiskStudents.length} flagged at risk`);
 
@@ -61,6 +101,25 @@ export async function runRiskCheck() {
   return {
     totalStudentsChecked: students.length,
     totalAtRisk: atRiskStudents.length,
+    students: evaluatedStudents.map((student) => ({
+      studentId: student.studentId,
+      nom: student.nom,
+      prenom: student.prenom,
+      email: student.email,
+      averageGrade: student.averageGrade,
+      absences: student.absences,
+      triggered: student.isAtRisk,
+      reasons: student.reasons,
+    })),
+    triggeredStudents: atRiskStudents.map((student) => ({
+      studentId: student.studentId,
+      nom: student.nom,
+      prenom: student.prenom,
+      email: student.email,
+      averageGrade: student.averageGrade,
+      absences: student.absences,
+      reasons: student.reasons,
+    })),
     results,
     ranAt: new Date().toISOString(),
   };
