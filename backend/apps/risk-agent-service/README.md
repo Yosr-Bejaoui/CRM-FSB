@@ -267,8 +267,8 @@ Modify thresholds in `src/services/riskEngine.js`:
 
 ```javascript
 const DEFAULT_THRESHOLDS = {
-  averageGradeBelow: 8,   // Stricter grade threshold
-  absencesAtOrAbove: 3,   // Stricter attendance threshold
+  averageGradeBelow: 8,   /// Stricter grade threshold
+  absencesAtOrAbove: 3,   /// Stricter attendance threshold
 };
 ```
 
