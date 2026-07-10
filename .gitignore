@@ -26,7 +26,3 @@ yarn-error.log*
 .DS_Store
 .vscode/
 .idea/
-
-# Ignored frontend project
-frontend/
-
