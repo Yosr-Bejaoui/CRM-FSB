@@ -1,4 +1,4 @@
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, Navigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import { Bell, Search, Plus, ChevronRight } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
@@ -7,6 +7,11 @@ import { ROUTE_LABELS, ROLE_LABELS } from '../config/roles';
 const Layout = () => {
   const location = useLocation();
   const { user } = useAuth();
+
+  // Redirect unauthenticated users to login
+  if (!user || !user.role) {
+    return <Navigate to="/login" replace state={{ from: location }} />;
+  }
 
   const getPageLabel = () => {
     if (location.pathname.startsWith('/students/') && location.pathname !== '/students') {

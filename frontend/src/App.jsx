@@ -7,11 +7,16 @@ import StudentProfile360 from './pages/students/StudentProfile360';
 import MyProfile from './pages/students/MyProfile';
 import Analytics from './pages/Analytics';
 import ComingSoon from './pages/ComingSoon';
+import Login from './pages/Login';
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* Public route: Login is the entry point */}
+        <Route path="/login" element={<Login />} />
+        
+        {/* Protected routes: require authentication via Layout */}
         <Route path="/" element={<Layout />}>
           <Route
             index

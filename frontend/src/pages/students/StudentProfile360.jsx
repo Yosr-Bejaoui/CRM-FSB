@@ -1,27 +1,56 @@
+import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Mail, Phone, IdCard, Building2, GraduationCap, Calendar, FileText, Bell } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader';
 import Badge from '../../components/ui/Badge';
 import Avatar from '../../components/ui/Avatar';
+import { apiGet } from '../../api/client';
 
 const StudentProfile360 = () => {
   const { id } = useParams();
+  const [student, setStudent] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const student = {
+  useEffect(() => {
+    const loadStudent = async () => {
+      try {
+        setLoading(true);
+        const data = await apiGet(`/students/${id}`);
+        setStudent(data);
+      } catch (err) {
+        setError(err.message || 'Impossible de charger le profil étudiant');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadStudent();
+  }, [id]);
+
+  if (loading) {
+    return <div className="text-sm text-slate-500">Chargement du profil…</div>;
+  }
+
+  if (error || !student) {
+    return <div className="text-sm text-rose-600">{error || 'Profil introuvable'}</div>;
+  }
+
+  const displayStudent = {
     id,
-    name: 'Charlie Bernard',
-    email: 'charlie.bernard@fsb.edu.tn',
-    phone: '+216 96 345 678',
-    cin: '34567890',
-    departement: 'Informatique',
-    specialite: 'GL',
-    niveau: 'L3',
-    groupe: 'GL-31',
-    anneeUniversitaire: '2025-2026',
-    status: 'À risque',
-    moyenne: '9.5',
-    absences: 5,
-    credits: 18,
+    name: `${student.prenom || ''} ${student.nom || ''}`.trim(),
+    email: student.email,
+    phone: student.telephone || '—',
+    cin: student.CIN,
+    departement: student.groupeId?.departement || '—',
+    specialite: student.specialite || '—',
+    niveau: student.niveau || '—',
+    groupe: student.groupeId?.nom || '—',
+    anneeUniversitaire: student.anneeUniversitaire || '—',
+    status: student.statut || 'ACTIF',
+    moyenne: student.moyenne || '—',
+    absences: student.absences || 0,
+    credits: student.credits || 18,
   };
 
   return (
@@ -41,28 +70,28 @@ const StudentProfile360 = () => {
           <div className="flex items-center gap-4">
             <Avatar name={student.name} size="lg" />
             <div>
-              <h2 className="text-xl font-semibold text-slate-900">{student.name}</h2>
-              <p className="text-sm text-slate-500">CIN {student.cin} · {student.anneeUniversitaire}</p>
+              <h2 className="text-xl font-semibold text-slate-900">{displayStudent.name}</h2>
+              <p className="text-sm text-slate-500">CIN {displayStudent.cin} · {displayStudent.anneeUniversitaire}</p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <Badge variant="brand">{student.groupe}</Badge>
-                <Badge variant="neutral">{student.specialite} · {student.niveau}</Badge>
-                <Badge variant="danger">{student.status}</Badge>
+                <Badge variant="brand">{displayStudent.groupe}</Badge>
+                <Badge variant="neutral">{displayStudent.specialite} · {displayStudent.niveau}</Badge>
+                <Badge variant="danger">{displayStudent.status}</Badge>
               </div>
             </div>
           </div>
           <div className="grid grid-cols-3 gap-4">
-            <MiniStat label="Moyenne" value={`${student.moyenne}/20`} />
-            <MiniStat label="Absences" value={student.absences} />
-            <MiniStat label="Crédits" value={`${student.credits}/30`} />
+            <MiniStat label="Moyenne" value={`${displayStudent.moyenne}/20`} />
+            <MiniStat label="Absences" value={displayStudent.absences} />
+            <MiniStat label="Crédits" value={`${displayStudent.credits}/30`} />
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <SectionCard title="Informations" icon={IdCard} items={[
-          { label: 'Email', value: student.email, icon: Mail },
-          { label: 'Téléphone', value: student.phone, icon: Phone },
-          { label: 'Département', value: student.departement, icon: Building2 },
+          { label: 'Email', value: displayStudent.email, icon: Mail },
+          { label: 'Téléphone', value: displayStudent.phone, icon: Phone },
+          { label: 'Département', value: displayStudent.departement, icon: Building2 },
         ]} />
         <SectionCard title="Résumé IA" icon={Bell} highlight>
           L'étudiant présente un risque académique : moyenne inférieure à 10 et 5 absences non justifiées ce semestre. Recommandation : convocation et suivi personnalisé.

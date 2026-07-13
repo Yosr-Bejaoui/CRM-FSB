@@ -8,11 +8,17 @@ import Badge from '../../components/ui/Badge';
 const StudentDashboard = () => {
   const { user } = useAuth();
 
+  const displayName = user?.prenom || 'Étudiant';
+  const niveau = user?.niveau || 'L3';
+  const specialite = user?.specialite || 'GL';
+  const groupe = user?.groupe || 'GL-31';
+  const annee = user?.anneeUniversitaire || '2025-2026';
+
   return (
     <div className="space-y-8">
       <PageHeader
-        title={`Bonjour, ${user.prenom}`}
-        description={`${user.niveau} · ${user.specialite} · Groupe ${user.groupe} · ${user.anneeUniversitaire}`}
+        title={`Bonjour, ${displayName}`}
+        description={`${niveau} · ${specialite} · Groupe ${groupe} · ${annee}`}
       />
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">

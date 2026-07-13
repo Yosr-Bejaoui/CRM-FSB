@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Search, Plus, Filter, Download, MoreHorizontal,
@@ -8,16 +8,9 @@ import { useAuth } from '../../hooks/useAuth';
 import PageHeader from '../../components/ui/PageHeader';
 import Badge from '../../components/ui/Badge';
 import Avatar from '../../components/ui/Avatar';
+import { apiGet } from '../../api/client';
 
-const mockStudents = [
-  { id: '1', name: 'Alice Dupont', email: 'alice.dupont@fsb.edu.tn', phone: '+216 98 123 456', cin: '12345678', group: 'GL-31', departement: 'Informatique', specialite: 'GL', niveau: 'L3', year: '2025-2026', status: 'Actif', grade: '15.4' },
-  { id: '2', name: 'Bob Martin', email: 'bob.martin@fsb.edu.tn', phone: '+216 97 234 567', cin: '23456789', group: 'GL-32', departement: 'Informatique', specialite: 'GL', niveau: 'L3', year: '2025-2026', status: 'Actif', grade: '13.8' },
-  { id: '3', name: 'Charlie Bernard', email: 'charlie.bernard@fsb.edu.tn', phone: '+216 96 345 678', cin: '34567890', group: 'GL-31', departement: 'Informatique', specialite: 'GL', niveau: 'L3', year: '2025-2026', status: 'À risque', grade: '9.5' },
-  { id: '4', name: 'Diana Ross', email: 'diana.ross@fsb.edu.tn', phone: '+216 95 456 789', cin: '45678901', group: 'RT-21', departement: 'Informatique', specialite: 'RT', niveau: 'L2', year: '2025-2026', status: 'Actif', grade: '16.2' },
-  { id: '5', name: 'Eve Laurent', email: 'eve.laurent@fsb.edu.tn', phone: '+216 94 567 890', cin: '56789012', group: 'GL-32', departement: 'Informatique', specialite: 'GL', niveau: 'L3', year: '2025-2026', status: 'Actif', grade: '14.7' },
-];
-
-const statusVariant = { Actif: 'success', 'À risque': 'danger', Inactif: 'neutral' };
+const statusVariant = { ACTIF: 'success', 'À risque': 'danger', INACTIF: 'neutral', RISQUE: 'danger' };
 
 const PAGE_CONFIG = {
   ETUDIANT: { title: 'Étudiants', description: 'Accès non autorisé' },
@@ -32,20 +25,54 @@ const StudentList = () => {
   const { role, can } = useAuth();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState(role === 'DIRECTION' ? 'risk' : 'all');
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const loadStudents = async () => {
+      try {
+        setLoading(true);
+        const data = await apiGet('/students');
+        setStudents(Array.isArray(data) ? data : []);
+      } catch (err) {
+        setError(err.message || 'Impossible de charger les étudiants');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadStudents();
+  }, []);
 
   const config = PAGE_CONFIG[role] ?? PAGE_CONFIG.AGENT_ADMINISTRATIF;
 
-  let students = [...mockStudents];
+  const normalizedStudents = useMemo(() => students.map((student) => ({
+    id: student._id || student.id,
+    name: `${student.prenom || ''} ${student.nom || ''}`.trim(),
+    email: student.email,
+    phone: student.telephone || '—',
+    cin: student.CIN,
+    group: student.groupeId?.nom || student.groupe || '—',
+    departement: student.groupeId?.departement || '—',
+    specialite: student.specialite || '—',
+    niveau: student.niveau || '—',
+    year: student.anneeUniversitaire || '—',
+    status: student.statut || 'ACTIF',
+    grade: student.moyenne || '—',
+  })), [students]);
+
+  let visibleStudents = [...normalizedStudents];
 
   if (role === 'ENSEIGNANT') {
-    students = students.filter((s) => ['GL-31', 'GL-32'].includes(s.group));
+    visibleStudents = visibleStudents.filter((s) => ['GL-31', 'GL-32'].includes(s.group));
   } else if (role === 'CHEF_DEPARTEMENT') {
-    students = students.filter((s) => s.departement === 'Informatique');
+    visibleStudents = visibleStudents.filter((s) => s.departement === 'Informatique');
   } else if (role === 'DIRECTION') {
-    students = students.filter((s) => s.status === 'À risque');
+    visibleStudents = visibleStudents.filter((s) => s.status === 'RISQUE' || s.status === 'À risque');
   }
 
-  const filtered = students.filter((student) => {
+  const filtered = visibleStudents.filter((student) => {
     const q = search.toLowerCase();
     const matchesSearch =
       student.name.toLowerCase().includes(q) ||
@@ -57,8 +84,8 @@ const StudentList = () => {
 
     const matchesFilter =
       filter === 'all' ||
-      (filter === 'active' && student.status === 'Actif') ||
-      (filter === 'risk' && student.status === 'À risque');
+      (filter === 'active' && student.status === 'ACTIF') ||
+      (filter === 'risk' && (student.status === 'RISQUE' || student.status === 'À risque'));
 
     return matchesSearch && matchesFilter;
   });
@@ -121,6 +148,9 @@ const StudentList = () => {
           </div>
         </div>
 
+        {loading && <div className="px-6 py-12 text-sm text-slate-500">Chargement des étudiants…</div>}
+        {error && <div className="px-6 py-12 text-sm text-rose-600">{error}</div>}
+        {!loading && !error && (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
@@ -191,14 +221,16 @@ const StudentList = () => {
             </tbody>
           </table>
         </div>
+        )}
 
-        {filtered.length === 0 && (
+        {!loading && !error && filtered.length === 0 && (
           <div className="px-6 py-16 text-center">
             <p className="text-sm font-medium text-slate-600">Aucun étudiant trouvé</p>
             <p className="mt-1 text-xs text-slate-400">Modifiez vos critères de recherche</p>
           </div>
         )}
 
+        {!loading && !error && (
         <div className="flex items-center justify-between border-t border-slate-100 px-6 py-4">
           <p className="text-sm text-slate-500">
             Affichage de <span className="font-medium text-slate-700">{filtered.length}</span> étudiant(s)
@@ -209,6 +241,7 @@ const StudentList = () => {
             <button className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><ChevronRight size={16} /></button>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

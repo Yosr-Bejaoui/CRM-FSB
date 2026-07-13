@@ -12,9 +12,16 @@ const absenceRoutes = require('./routes/absence.routes');
 const documentRoutes = require('./routes/document.routes');
 const alertRoutes = require('./routes/alert.routes');
 const dashboardRoutes = require('./routes/dashboard.routes');
+const authRoutes = require('./routes/auth.routes');
+
+// Import models to register schemas (order matters: Groupe before Student)
+const Groupe = require('./models/Groupe.model');
+const User = require('./models/User.model');
 const Student = require('./models/Student.model');
 const Note = require('./models/Note.model');
 const Absence = require('./models/Absence.model');
+const Alert = require('./models/Alert.model');
+const Document = require('./models/Document.model');
 
 connectDB();
 
@@ -62,6 +69,7 @@ app.get('/api/risk/students', async (req, res) => {
     }
 });
 
+app.use('/api/auth', authRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/notes', noteRoutes);
 app.use('/api/absences', absenceRoutes);
