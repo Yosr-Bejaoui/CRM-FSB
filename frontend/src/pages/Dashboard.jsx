@@ -6,6 +6,8 @@ import AdministrationDashboard from './dashboards/AdministrationDashboard';
 import DepartmentDashboard from './dashboards/DepartmentDashboard';
 import DirectionDashboard from './dashboards/DirectionDashboard';
 import SystemDashboard from './dashboards/SystemDashboard';
+import CandidateDashboard from './dashboards/CandidateDashboard';
+import PartnerDashboard from './dashboards/PartnerDashboard';
 
 const dashboards = {
   [ROLES.ETUDIANT]: StudentDashboard,
@@ -14,6 +16,8 @@ const dashboards = {
   [ROLES.CHEF_DEPARTEMENT]: DepartmentDashboard,
   [ROLES.DIRECTION]: DirectionDashboard,
   [ROLES.ADMIN]: SystemDashboard,
+  [ROLES.CANDIDAT]: CandidateDashboard,
+  [ROLES.PARTENAIRE]: PartnerDashboard,
 };
 
 const Dashboard = () => {

@@ -29,8 +29,17 @@ const Login = () => {
           email: form.email,
           password: form.password,
         });
+        if (!data.user) {
+          throw new Error('Données utilisateur manquantes');
+        }
         setUser({ ...data.user, token: data.token });
-        navigate('/');
+        // Role‑based redirection after login (case‑insensitive)
+        const role = (data.user.role || '').toUpperCase();
+        if (role === 'PARTENAIRE') {
+          navigate('/partner/offers');
+        } else {
+          navigate('/');
+        }
       }
     } catch (err) {
       setError(err.message);
@@ -156,7 +165,7 @@ const Login = () => {
 
         {/* Footer Help */}
         <p className="mt-6 text-center text-xs text-slate-500">
-          Comptes de test : admin@fsb.edu.tn, karim.benali@fsb.edu.tn
+          Comptes de test : admin@fsb.edu.tn, karim.benali@fsb.edu.tn, ahmed.bensalah@gmail.com (Candidat), contact@techcorp.com (Partenaire)
         </p>
       </div>
     </div>

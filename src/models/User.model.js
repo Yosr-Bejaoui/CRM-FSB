@@ -10,7 +10,7 @@ const userSchema = new mongoose.Schema({
     role: { 
         type: String, 
         required: true,
-        enum: ['ADMIN', 'ENSEIGNANT', 'AGENT_ADMINISTRATIF', 'CHEF_DEPARTEMENT', 'DIRECTION'] 
+        enum: ['ADMIN', 'ENSEIGNANT', 'AGENT_ADMINISTRATIF', 'CHEF_DEPARTEMENT', 'DIRECTION', 'CANDIDAT', 'PARTENAIRE'] 
     },
     isActive: { type: Boolean, default: true }
 }, {

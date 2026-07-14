@@ -5,6 +5,8 @@ export const ROLES = {
   CHEF_DEPARTEMENT: 'CHEF_DEPARTEMENT',
   DIRECTION: 'DIRECTION',
   ADMIN: 'ADMIN',
+  CANDIDAT: 'CANDIDAT',
+  PARTENAIRE: 'PARTENAIRE',
 };
 
 export const ROLE_LABELS = {
@@ -14,6 +16,8 @@ export const ROLE_LABELS = {
   [ROLES.CHEF_DEPARTEMENT]: 'Chef de département',
   [ROLES.DIRECTION]: 'Direction',
   [ROLES.ADMIN]: 'Admin système',
+  [ROLES.CANDIDAT]: 'Candidat',
+  [ROLES.PARTENAIRE]: 'Partenaire',
 };
 
 export const PERMISSIONS = {
@@ -25,6 +29,17 @@ export const PERMISSIONS = {
     'documents.viewOwn',
     'alerts.viewOwn',
     'assistant.use',
+  ],
+  [ROLES.CANDIDAT]: [
+    'dashboard.view',
+    'profile.viewOwn',
+  ],
+  [ROLES.PARTENAIRE]: [
+    'dashboard.view',
+    'partner.offers.manage',
+    'partner.projects.manage',
+    'partner.interventions.manage',
+    'partner.sponsorship.manage',
   ],
   [ROLES.ENSEIGNANT]: [
     'dashboard.view',
@@ -46,6 +61,7 @@ export const PERMISSIONS = {
     'notes.view',
     'documents.manage',
     'alerts.view',
+    'candidates.manage',
   ],
   [ROLES.CHEF_DEPARTEMENT]: [
     'dashboard.view',
@@ -82,9 +98,10 @@ export const PERMISSIONS = {
     'alerts.view',
     'analytics.direction',
     'users.manage',
-    'assistant.use',
+    'candidates.manage',
   ],
 };
+
 
 export const MOCK_USERS = {
   [ROLES.ETUDIANT]: {
@@ -140,6 +157,20 @@ export const MOCK_USERS = {
     email: 'admin@fsb.edu.tn',
     role: ROLES.ADMIN,
   },
+  [ROLES.CANDIDAT]: {
+    id: '7',
+    nom: 'Ben Salah',
+    prenom: 'Ahmed',
+    email: 'ahmed.bensalah@gmail.com',
+    role: ROLES.CANDIDAT,
+  },
+  [ROLES.PARTENAIRE]: {
+    id: '8',
+    nom: 'TechCorp',
+    prenom: 'Contact',
+    email: 'contact@techcorp.com',
+    role: ROLES.PARTENAIRE,
+  },
 };
 
 export const can = (role, permission) => PERMISSIONS[role]?.includes(permission) ?? false;
@@ -157,6 +188,25 @@ export const getNavForRole = (role) => {
         { name: 'Documents', path: '/documents', permission: 'documents.viewOwn' },
         { name: 'Notifications', path: '/alerts', permission: 'alerts.viewOwn' },
         { name: 'Assistant IA', path: '/assistant', permission: 'assistant.use' },
+      ],
+    },
+    [ROLES.CANDIDAT]: {
+      main: [
+        { name: 'Candidature', path: '/', permission: 'dashboard.view' },
+      ],
+      secondary: [
+        { name: 'Mon profil', path: '/mon-dossier', permission: 'profile.viewOwn' },
+      ],
+    },
+    [ROLES.PARTENAIRE]: {
+      main: [
+        { name: 'Tableau de bord', path: '/', permission: 'dashboard.view' },
+        { name: 'Offres & Stages', path: '/partner/offers', permission: 'partner.offers.manage' },
+        { name: 'Projets Tutorés', path: '/partner/projects', permission: 'partner.projects.manage' },
+      ],
+      secondary: [
+        { name: 'Interventions', path: '/partner/interventions', permission: 'partner.interventions.manage' },
+        { name: 'Mécénat', path: '/partner/sponsorship', permission: 'partner.sponsorship.manage' },
       ],
     },
     [ROLES.ENSEIGNANT]: {
@@ -181,6 +231,7 @@ export const getNavForRole = (role) => {
       secondary: [
         { name: 'Documents', path: '/documents', permission: 'documents.manage' },
         { name: 'Alertes', path: '/alerts', permission: 'alerts.view' },
+        { name: 'Candidats', path: '/candidates', permission: 'candidates.manage' },
       ],
     },
     [ROLES.CHEF_DEPARTEMENT]: {
@@ -219,6 +270,7 @@ export const getNavForRole = (role) => {
         { name: 'Notes', path: '/notes', permission: 'notes.view' },
         { name: 'Alertes', path: '/alerts', permission: 'alerts.view' },
         { name: 'Assistant IA', path: '/assistant', permission: 'assistant.use' },
+        { name: 'Candidats', path: '/candidates', permission: 'candidates.manage' },
       ],
     },
   };
@@ -239,4 +291,9 @@ export const ROUTE_LABELS = {
   '/planning': 'Emploi du temps',
   '/assistant': 'Assistant IA',
   '/users': 'Utilisateurs',
+  '/candidates': 'Candidats',
+  '/partner/offers': 'Offres',
+  '/partner/projects': 'Projets Tutorés',
+  '/partner/interventions': 'Interventions & Jurys',
+  '/partner/sponsorship': 'Mécénat & Sponsoring',
 };

@@ -15,7 +15,9 @@ const seedDatabase = async () => {
     await User.deleteMany({ email: { $in: [
       'admin@fsb.edu.tn',
       'karim.benali@fsb.edu.tn',
-      'salma.trabelsi@fsb.edu.tn'
+      'salma.trabelsi@fsb.edu.tn',
+      'ahmed.bensalah@gmail.com',
+      'contact@techcorp.com'
     ] } });
 
     await Student.deleteMany({ email: 'alice.dupont@fsb.edu.tn' });
@@ -54,7 +56,29 @@ const seedDatabase = async () => {
     });
     await staffUser.save();
 
-    console.log('✅ Created 3 users in User table');
+    const candidateUser = new User({
+      nom: 'Ben Salah',
+      prenom: 'Ahmed',
+      email: 'ahmed.bensalah@gmail.com',
+      motDePasse: 'password123',
+      telephone: '+216 94 444 444',
+      role: 'CANDIDAT',
+      isActive: true
+    });
+    await candidateUser.save();
+
+    const partnerUser = new User({
+      nom: 'TechCorp',
+      prenom: 'Contact',
+      email: 'contact@techcorp.com',
+      motDePasse: 'password123',
+      telephone: '+216 95 555 555',
+      role: 'PARTENAIRE',
+      isActive: true
+    });
+    await partnerUser.save();
+
+    console.log('✅ Created 5 users in User table');
 
     // Create test student using save() to trigger pre-save hooks
     const testStudent = new Student({
@@ -86,6 +110,12 @@ const seedDatabase = async () => {
     console.log('  Password: password123\n');
     console.log('Student Account:');
     console.log('  Email: alice.dupont@fsb.edu.tn');
+    console.log('  Password: password123\n');
+    console.log('Candidate Account:');
+    console.log('  Email: ahmed.bensalah@gmail.com');
+    console.log('  Password: password123\n');
+    console.log('Partner Account:');
+    console.log('  Email: contact@techcorp.com');
     console.log('  Password: password123\n');
 
     process.exit(0);

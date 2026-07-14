@@ -8,6 +8,19 @@ import MyProfile from './pages/students/MyProfile';
 import Analytics from './pages/Analytics';
 import ComingSoon from './pages/ComingSoon';
 import Login from './pages/Login';
+import Absences from './pages/Absences';
+import Notes from './pages/Notes';
+import Documents from './pages/Documents';
+import Alerts from './pages/Alerts';
+import Planning from './pages/Planning';
+import Assistant from './pages/Assistant';
+import Users from './pages/Users';
+import Candidates from './pages/Candidates';
+import Offers from './pages/partner/Offers';
+import Projects from './pages/partner/Projects';
+import Interventions from './pages/partner/Interventions';
+import Sponsorship from './pages/partner/Sponsorship';
+import PartnerDashboard from './pages/dashboards/PartnerDashboard';
 
 function App() {
   return (
@@ -57,7 +70,7 @@ function App() {
             path="absences"
             element={
               <ProtectedRoute permissions={['absences.view', 'absences.viewOwn', 'absences.manage']}>
-                <ComingSoon title="Absences" />
+                <Absences />
               </ProtectedRoute>
             }
           />
@@ -66,7 +79,7 @@ function App() {
             path="notes"
             element={
               <ProtectedRoute permissions={['notes.view', 'notes.viewOwn', 'notes.manage']}>
-                <ComingSoon title="Notes" />
+                <Notes />
               </ProtectedRoute>
             }
           />
@@ -75,7 +88,7 @@ function App() {
             path="documents"
             element={
               <ProtectedRoute permissions={['documents.manage', 'documents.viewOwn']}>
-                <ComingSoon title="Documents" />
+                <Documents />
               </ProtectedRoute>
             }
           />
@@ -84,7 +97,7 @@ function App() {
             path="alerts"
             element={
               <ProtectedRoute permissions={['alerts.view', 'alerts.viewOwn']}>
-                <ComingSoon title="Alertes" />
+                <Alerts />
               </ProtectedRoute>
             }
           />
@@ -102,7 +115,7 @@ function App() {
             path="planning"
             element={
               <ProtectedRoute permissions={['planning.view']}>
-                <ComingSoon title="Emploi du temps" />
+                <Planning />
               </ProtectedRoute>
             }
           />
@@ -111,7 +124,7 @@ function App() {
             path="assistant"
             element={
               <ProtectedRoute permissions={['assistant.use']}>
-                <ComingSoon title="Assistant IA" />
+                <Assistant />
               </ProtectedRoute>
             }
           />
@@ -120,7 +133,50 @@ function App() {
             path="users"
             element={
               <ProtectedRoute permissions={['users.manage']}>
-                <ComingSoon title="Utilisateurs" />
+                <Users />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="candidates"
+            element={
+              <ProtectedRoute permissions={['candidates.manage']}>
+                <Candidates />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Partner Routes */}
+          <Route
+            path="partner/offers"
+            element={
+              <ProtectedRoute permissions={['partner.offers.manage']}>
+                <Offers />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="partner/projects"
+            element={
+              <ProtectedRoute permissions={['partner.projects.manage']}>
+                <Projects />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="partner/interventions"
+            element={
+              <ProtectedRoute permissions={['partner.interventions.manage']}>
+                <Interventions />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="partner/sponsorship"
+            element={
+              <ProtectedRoute permissions={['partner.sponsorship.manage']}>
+                <Sponsorship />
               </ProtectedRoute>
             }
           />
