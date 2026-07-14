@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: appsmith-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: appsmith
+spec:
+  type: LoadBalancer
+  ports:
+    - port: 8080
+      targetPort: 80
+  selector:
+    app: appsmith
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: appsmith
+spec:
+  selector:
+    matchLabels:
+      app: appsmith
+  template:
+    metadata:
+      labels:
+        app: appsmith
+    spec:
+      containers:
+        - name: appsmith
+          image: appsmith/appsmith-ce:latest
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: appsmith-data
+              mountPath: /appsmith-stacks
+      volumes:
+        - name: appsmith-data
+          persistentVolumeClaim:
+            claimName: appsmith-pvc

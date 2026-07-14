@@ -1,31 +1,37 @@
 {
-  "name": "crm",
+  "name": "crm-fsb",
   "version": "1.0.0",
-  "main": "index.js",
+  "private": true,
+  "workspaces": [
+    "services/*",
+    "packages/*"
+  ],
+  "description": "CRM FSB — Monorepo (Microservices + Frontend)",
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "nodemon src/server.js",
-    "seed": "node scripts/seed.js",
-    "seed:auth": "node scripts/seedAuth.js",
-    "test": "jest --runInBand"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
-  "dependencies": {
-    "bcrypt": "^5.1.1",
-    "cors": "^2.8.6",
-    "dotenv": "^17.4.2",
-    "express": "^5.2.1",
-    "express-validator": "^7.3.2",
-    "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.6.3"
+    "dev": "concurrently -n ACADEMIC,USER,CANDIDATS,RECRUTEMENT,PARTENARIATS,AUTH,COPILOTE,RISK,NOTIFICATION,FRONTEND -c green,yellow,blue,red,magenta,white,blue,cyan,green,yellow \"npm run dev:academic\" \"npm run dev:user\" \"npm run dev:candidats\" \"npm run dev:recrutement\" \"npm run dev:partenariats\" \"npm run dev:auth\" \"npm run dev:copilote\" \"npm run dev:risk\" \"npm run dev:notification\" \"npm run dev:frontend\"",
+    "dev:academic": "cd services/academic-service && npm run dev",
+    "dev:user": "cd services/user-service && npm run dev",
+    "dev:candidats": "cd services/candidats-service && npm run dev",
+    "dev:recrutement": "cd services/recrutement-service && npm run dev",
+    "dev:partenariats": "cd services/partenariats-service && npm run dev",
+    "dev:auth": "cd services/auth-service && npm run dev",
+    "dev:copilote": "cd services/copilote-service && npm run dev",
+    "dev:risk": "cd services/risk-agent-service && npm run dev",
+    "dev:notification": "cd services/notification-service && npm run dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "install:all": "npm install && cd frontend && npm install",
+    "start": "concurrently \"npm run start:academic\" \"npm run start:user\" \"npm run start:candidats\" \"npm run start:recrutement\" \"npm run start:partenariats\" \"npm run start:auth\" \"npm run start:copilote\" \"npm run start:risk\" \"npm run start:notification\"",
+    "start:academic": "cd services/academic-service && npm start",
+    "start:user": "cd services/user-service && npm start",
+    "start:candidats": "cd services/candidats-service && npm start",
+    "start:recrutement": "cd services/recrutement-service && npm start",
+    "start:partenariats": "cd services/partenariats-service && npm start",
+    "start:auth": "cd services/auth-service && npm start",
+    "start:copilote": "cd services/copilote-service && npm start",
+    "start:risk": "cd services/risk-agent-service && npm start",
+    "start:notification": "cd services/notification-service && npm start"
   },
   "devDependencies": {
-    "@faker-js/faker": "^10.4.0",
-    "jest": "^30.4.2",
-    "nodemon": "^3.1.14",
-    "supertest": "^7.2.2"
+    "concurrently": "^9.1.2"
   }
 }

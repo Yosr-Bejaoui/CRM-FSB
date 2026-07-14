@@ -8,17 +8,145 @@ services:
     volumes:
       - mongo_data:/data/db
 
-  backend:
-    build: ./backend
-    env_file:
-      - ./backend/.env
+  postgres:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=crm_user
+      - POSTGRES_PASSWORD=crm_password
+      - POSTGRES_DB=crm_db
     ports:
-      - "8000:8000"
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  api-gateway:
+    image: kong:3.6-ubuntu
+    ports:
+      - "4000:8000"
+      - "4001:8001"
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: "/kong/declarative/kong.yml"
+      KONG_PROXY_ACCESS_LOG: "/dev/stdout"
+      KONG_ADMIN_ACCESS_LOG: "/dev/stdout"
+      KONG_PROXY_ERROR_LOG: "/dev/stderr"
+      KONG_ADMIN_ERROR_LOG: "/dev/stderr"
+      KONG_ADMIN_LISTEN: "0.0.0.0:8001"
+    volumes:
+      - ./services/api-gateway/kong.yml:/kong/declarative/kong.yml
+    depends_on:
+      - academic-service
+      - user-service
+      - candidats-service
+      - recrutement-service
+      - partenariats-service
+      - keycloak
+      - copilote-service
+      - risk-agent-service
+      - notification-service
+
+  academic-service:
+    build: ./services/academic-service
+    environment:
+      - PORT=3003
+      - DATABASE_URL=postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
+    depends_on:
+      - postgres
+    ports:
+      - "3003:3003"
+
+  user-service:
+    build: ./services/user-service
+    environment:
+      - PORT=3002
+      - DATABASE_URL=postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
+    depends_on:
+      - postgres
+    ports:
+      - "3002:3002"
+
+  candidats-service:
+    build: ./services/candidats-service
+    environment:
+      - PORT=5010
+      - MONGODB_URI=mongodb://mongo:27017/candidatures
     depends_on:
       - mongo
+    ports:
+      - "5010:5010"
+
+  recrutement-service:
+    build: ./services/recrutement-service
+    environment:
+      - PORT=5020
+      - MONGODB_URI=mongodb://mongo:27017/candidatures
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+    depends_on:
+      - mongo
+    ports:
+      - "5020:5020"
+
+  partenariats-service:
+    build: ./services/partenariats-service
+    environment:
+      - PORT=5030
+      - MONGODB_URI=mongodb://mongo:27017/candidatures
+    depends_on:
+      - mongo
+    ports:
+      - "5030:5030"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0.0
+    command: start-dev --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/crm_db
+      KC_DB_USERNAME: crm_user
+      KC_DB_PASSWORD: crm_password
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: localhost
+    ports:
+      - "8081:8080"
+    depends_on:
+      - postgres
     volumes:
-      - ./backend:/app
-    command: node src/index.js
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json
+
+  notification-service:
+    build: ./services/notification-service
+    environment:
+      - PORT=3004
+      - DATABASE_URL=postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
+    depends_on:
+      - postgres
+    ports:
+      - "3004:3004"
+
+  copilote-service:
+    build: ./services/copilote-service
+    environment:
+      - PORT=3005
+      - DATABASE_URL=postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+    depends_on:
+      - postgres
+    ports:
+      - "3005:3005"
+    volumes:
+      - copilote_data:/app/chroma_db
+
+  risk-agent-service:
+    build: ./services/risk-agent-service
+    environment:
+      - PORT=3006
+      - DATABASE_URL=postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
+    depends_on:
+      - postgres
+    ports:
+      - "3006:3006"
 
   frontend:
     build: ./frontend
@@ -27,7 +155,17 @@ services:
     volumes:
       - ./frontend:/app
     depends_on:
-      - backend
+      - api-gateway
+
+  appsmith:
+    image: appsmith/appsmith-ce:latest
+    ports:
+      - "8080:80"
+    volumes:
+      - appsmith_data:/appsmith-stacks
 
 volumes:
   mongo_data:
+  postgres_data:
+  appsmith_data:
+  copilote_data:

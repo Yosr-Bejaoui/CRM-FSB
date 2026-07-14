@@ -1,0 +1,272 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: academic-service
+spec:
+  ports:
+    - port: 3003
+  selector:
+    app: academic-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: academic-service
+spec:
+  selector:
+    matchLabels:
+      app: academic-service
+  template:
+    metadata:
+      labels:
+        app: academic-service
+    spec:
+      containers:
+        - name: app
+          image: crm-fsb-academic-service:latest
+          env:
+            - name: PORT
+              value: "3003"
+            - name: DATABASE_URL
+              value: postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
+          ports:
+            - containerPort: 3003
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+spec:
+  ports:
+    - port: 3002
+  selector:
+    app: user-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+spec:
+  selector:
+    matchLabels:
+      app: user-service
+  template:
+    metadata:
+      labels:
+        app: user-service
+    spec:
+      containers:
+        - name: app
+          image: crm-fsb-user-service:latest
+          env:
+            - name: PORT
+              value: "3002"
+            - name: DATABASE_URL
+              value: postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
+          ports:
+            - containerPort: 3002
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: candidats-service
+spec:
+  ports:
+    - port: 5010
+  selector:
+    app: candidats-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: candidats-service
+spec:
+  selector:
+    matchLabels:
+      app: candidats-service
+  template:
+    metadata:
+      labels:
+        app: candidats-service
+    spec:
+      containers:
+        - name: app
+          image: crm-fsb-candidats-service:latest
+          env:
+            - name: PORT
+              value: "5010"
+            - name: MONGODB_URI
+              value: mongodb://mongo:27017/candidatures
+          ports:
+            - containerPort: 5010
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: recrutement-service
+spec:
+  ports:
+    - port: 5020
+  selector:
+    app: recrutement-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recrutement-service
+spec:
+  selector:
+    matchLabels:
+      app: recrutement-service
+  template:
+    metadata:
+      labels:
+        app: recrutement-service
+    spec:
+      containers:
+        - name: app
+          image: crm-fsb-recrutement-service:latest
+          env:
+            - name: PORT
+              value: "5020"
+            - name: MONGODB_URI
+              value: mongodb://mongo:27017/candidatures
+          ports:
+            - containerPort: 5020
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: partenariats-service
+spec:
+  ports:
+    - port: 5030
+  selector:
+    app: partenariats-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: partenariats-service
+spec:
+  selector:
+    matchLabels:
+      app: partenariats-service
+  template:
+    metadata:
+      labels:
+        app: partenariats-service
+    spec:
+      containers:
+        - name: app
+          image: crm-fsb-partenariats-service:latest
+          env:
+            - name: PORT
+              value: "5030"
+            - name: MONGODB_URI
+              value: mongodb://mongo:27017/candidatures
+          ports:
+            - containerPort: 5030
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: copilote-service
+spec:
+  ports:
+    - port: 3005
+  selector:
+    app: copilote-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: copilote-service
+spec:
+  selector:
+    matchLabels:
+      app: copilote-service
+  template:
+    metadata:
+      labels:
+        app: copilote-service
+    spec:
+      containers:
+        - name: app
+          image: crm-fsb-copilote-service:latest
+          env:
+            - name: PORT
+              value: "3005"
+            - name: DATABASE_URL
+              value: postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
+          ports:
+            - containerPort: 3005
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: risk-agent-service
+spec:
+  ports:
+    - port: 3006
+  selector:
+    app: risk-agent-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: risk-agent-service
+spec:
+  selector:
+    matchLabels:
+      app: risk-agent-service
+  template:
+    metadata:
+      labels:
+        app: risk-agent-service
+    spec:
+      containers:
+        - name: app
+          image: crm-fsb-risk-agent-service:latest
+          env:
+            - name: PORT
+              value: "3006"
+            - name: DATABASE_URL
+              value: postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
+          ports:
+            - containerPort: 3006
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+spec:
+  ports:
+    - port: 3004
+  selector:
+    app: notification-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+spec:
+  selector:
+    matchLabels:
+      app: notification-service
+  template:
+    metadata:
+      labels:
+        app: notification-service
+    spec:
+      containers:
+        - name: app
+          image: crm-fsb-notification-service:latest
+          env:
+            - name: PORT
+              value: "3004"
+            - name: DATABASE_URL
+              value: postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
+          ports:
+            - containerPort: 3004
