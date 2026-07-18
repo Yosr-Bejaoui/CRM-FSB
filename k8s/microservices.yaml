@@ -95,8 +95,8 @@ spec:
           env:
             - name: PORT
               value: "5010"
-            - name: MONGODB_URI
-              value: mongodb://mongo:27017/candidatures
+            - name: DATABASE_URL
+              value: postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
           ports:
             - containerPort: 5010
 ---
@@ -129,8 +129,8 @@ spec:
           env:
             - name: PORT
               value: "5020"
-            - name: MONGODB_URI
-              value: mongodb://mongo:27017/candidatures
+            - name: DATABASE_URL
+              value: postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
           ports:
             - containerPort: 5020
 ---
@@ -163,8 +163,8 @@ spec:
           env:
             - name: PORT
               value: "5030"
-            - name: MONGODB_URI
-              value: mongodb://mongo:27017/candidatures
+            - name: DATABASE_URL
+              value: postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
           ports:
             - containerPort: 5030
 

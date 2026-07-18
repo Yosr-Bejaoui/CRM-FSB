@@ -1,15 +1,16 @@
-import mongoose from 'mongoose';
-import CandidatureStage from '../models/candidatureStage.js';
-import OffreStage from '../models/offrestage.js';
-
-const isValidID = (id) => mongoose.Types.ObjectId.isValid(id);
+import prisma from '../config/db.js';
 
 export const getCandidaturesStage = async (req, res) => {
   try {
-    const c = await CandidatureStage.find()
-      .populate('etudiant')
-      .populate({ path: 'offrestage', populate: { path: 'partenaire' } });
-    res.status(200).json(c);
+    const candidatures = await prisma.candidatureStage.findMany({
+      include: {
+        etudiant: true,
+        offreStage: {
+          include: { partenaire: true }
+        }
+      }
+    });
+    res.status(200).json(candidatures);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -17,11 +18,16 @@ export const getCandidaturesStage = async (req, res) => {
 
 export const createCandidatureStage = async (req, res) => {
   try {
-    const newC = await CandidatureStage.create(req.body);
-    const populated = await CandidatureStage.findById(newC._id)
-      .populate('etudiant')
-      .populate({ path: 'offrestage', populate: { path: 'partenaire' } });
-    res.status(201).json(populated);
+    const newC = await prisma.candidatureStage.create({
+      data: req.body,
+      include: {
+        etudiant: true,
+        offreStage: {
+          include: { partenaire: true }
+        }
+      }
+    });
+    res.status(201).json(newC);
   } catch (error) {
     res.status(409).json({ message: error.message });
   }
@@ -30,11 +36,15 @@ export const createCandidatureStage = async (req, res) => {
 export const getCandidatureStageById = async (req, res) => {
   try {
     const { id } = req.params;
-    if (!isValidID(id))
-      return res.status(400).json({ message: 'Invalid ID format' });
-    const c = await CandidatureStage.findById(id)
-      .populate('etudiant')
-      .populate({ path: 'offrestage', populate: { path: 'partenaire' } });
+    const c = await prisma.candidatureStage.findUnique({
+      where: { id },
+      include: {
+        etudiant: true,
+        offreStage: {
+          include: { partenaire: true }
+        }
+      }
+    });
     if (!c) return res.status(404).json({ message: 'CandidatureStage not found' });
     res.status(200).json(c);
   } catch (error) {
@@ -45,14 +55,21 @@ export const getCandidatureStageById = async (req, res) => {
 export const updateCandidatureStage = async (req, res) => {
   try {
     const { id } = req.params;
-    if (!isValidID(id))
-      return res.status(400).json({ message: 'Invalid ID format' });
-    const updated = await CandidatureStage.findByIdAndUpdate(id, req.body, { new: true, runValidators: true })
-      .populate('etudiant')
-      .populate({ path: 'offrestage', populate: { path: 'partenaire' } });
-    if (!updated) return res.status(404).json({ message: 'CandidatureStage not found' });
+    const updated = await prisma.candidatureStage.update({
+      where: { id },
+      data: req.body,
+      include: {
+        etudiant: true,
+        offreStage: {
+          include: { partenaire: true }
+        }
+      }
+    });
     res.status(200).json(updated);
   } catch (error) {
+    if (error.code === 'P2025') {
+      return res.status(404).json({ message: 'CandidatureStage not found' });
+    }
     res.status(500).json({ message: error.message });
   }
 };
@@ -60,11 +77,24 @@ export const updateCandidatureStage = async (req, res) => {
 export const deleteCandidatureStage = async (req, res) => {
   try {
     const { id } = req.params;
-    if (!isValidID(id))
-      return res.status(400).json({ message: 'Invalid ID format' });
-    const deleted = await CandidatureStage.findByIdAndDelete(id);
-    if (!deleted) return res.status(404).json({ message: 'CandidatureStage not found' });
+    await prisma.candidatureStage.delete({ where: { id } });
     res.status(200).json({ message: 'CandidatureStage deleted successfully' });
+  } catch (error) {
+    if (error.code === 'P2025') {
+      return res.status(404).json({ message: 'CandidatureStage not found' });
+    }
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Called by candidats-service when deleting a candidat
+export const deleteCandidatureStageByCandidat = async (req, res) => {
+  try {
+    const { candidatId } = req.params;
+    await prisma.candidatureStage.deleteMany({
+      where: { etudiantId: candidatId }
+    });
+    res.status(200).json({ message: 'CandidatureStages supprimées' });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

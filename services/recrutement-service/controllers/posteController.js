@@ -1,14 +1,11 @@
-import mongoose from 'mongoose';
-import Poste from '../models/poste.js';
-import Candidature from '../models/candidature.js';
-import EvaluationResult from '../models/evaluationResult.js';
+import prisma from '../config/db.js';
 import { evaluateBatch, sendEmail } from '../services/agentService.js';
-
-const isValidID = (id) => mongoose.Types.ObjectId.isValid(id);
 
 export const getPostes = async (req, res) => {
   try {
-    const postes = await Poste.find();
+    const postes = await prisma.poste.findMany({
+      orderBy: { createdAt: 'desc' }
+    });
     res.json(postes);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -17,7 +14,7 @@ export const getPostes = async (req, res) => {
 
 export const createPoste = async (req, res) => {
   try {
-    const newPoste = await Poste.create(req.body);
+    const newPoste = await prisma.poste.create({ data: req.body });
     res.status(201).json(newPoste);
   } catch (error) {
     res.status(409).json({ message: error.message });
@@ -27,10 +24,8 @@ export const createPoste = async (req, res) => {
 export const getPosteByID = async (req, res) => {
   try {
     const { posteID } = req.params;
-    if (!isValidID(posteID))
-      return res.status(400).json({ message: 'ID de poste invalide' });
 
-    const poste = await Poste.findById(posteID);
+    const poste = await prisma.poste.findUnique({ where: { id: posteID } });
     if (!poste) return res.status(404).json({ message: 'Poste introuvable' });
 
     res.json(poste);
@@ -42,18 +37,17 @@ export const getPosteByID = async (req, res) => {
 export const updatePosteByID = async (req, res) => {
   try {
     const { posteID } = req.params;
-    if (!isValidID(posteID))
-      return res.status(400).json({ message: 'ID de poste invalide' });
 
-    const updatedPoste = await Poste.findByIdAndUpdate(posteID, req.body, {
-      new: true,
-      runValidators: true,
+    const updatedPoste = await prisma.poste.update({
+      where: { id: posteID },
+      data: req.body
     });
-    if (!updatedPoste)
-      return res.status(404).json({ message: 'Poste introuvable' });
 
     res.json(updatedPoste);
   } catch (error) {
+    if (error.code === 'P2025') {
+      return res.status(404).json({ message: 'Poste introuvable' });
+    }
     res.status(500).json({ message: error.message });
   }
 };
@@ -61,16 +55,25 @@ export const updatePosteByID = async (req, res) => {
 export const deletePosteByID = async (req, res) => {
   try {
     const { posteID } = req.params;
-    if (!isValidID(posteID))
-      return res.status(400).json({ message: 'ID de poste invalide' });
 
-    const poste = await Poste.findByIdAndDelete(posteID);
-    if (!poste) return res.status(404).json({ message: 'Poste introuvable' });
+    // Delete related candidatures and their docs first
+    const candidatures = await prisma.candidature.findMany({
+      where: { posteId: posteID },
+      select: { id: true }
+    });
+    for (const c of candidatures) {
+      await prisma.docCandidature.deleteMany({ where: { candidatureId: c.id } });
+    }
+    await prisma.evaluationResult.deleteMany({ where: { posteId: posteID } });
+    await prisma.candidature.deleteMany({ where: { posteId: posteID } });
 
-    await Candidature.deleteMany({ poste: posteID });
+    await prisma.poste.delete({ where: { id: posteID } });
 
     res.json({ message: 'Poste supprimé avec succès' });
   } catch (error) {
+    if (error.code === 'P2025') {
+      return res.status(404).json({ message: 'Poste introuvable' });
+    }
     res.status(500).json({ message: error.message });
   }
 };
@@ -78,14 +81,25 @@ export const deletePosteByID = async (req, res) => {
 export const getCandidaturesByPoste = async (req, res) => {
   try {
     const { posteID } = req.params;
-    if (!isValidID(posteID))
-      return res.status(400).json({ message: 'ID de poste invalide' });
 
-    const candidatures = await Candidature.find({ poste: posteID })
-      .populate('candidat', '-motDePasse')
-      .populate('documents');
+    const candidatures = await prisma.candidature.findMany({
+      where: { posteId: posteID },
+      include: {
+        candidat: true,
+        documents: true
+      }
+    });
 
-    res.json(candidatures);
+    // Remove motDePasse
+    const safe = candidatures.map(c => {
+      if (c.candidat) {
+        const { motDePasse, ...rest } = c.candidat;
+        return { ...c, candidat: rest };
+      }
+      return c;
+    });
+
+    res.json(safe);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -96,22 +110,24 @@ export const getCandidaturesByPoste = async (req, res) => {
 export const cloturerPoste = async (req, res) => {
   try {
     const { posteID } = req.params;
-    if (!isValidID(posteID))
-      return res.status(400).json({ message: 'ID de poste invalide' });
 
-    const poste = await Poste.findById(posteID);
+    const poste = await prisma.poste.findUnique({ where: { id: posteID } });
     if (!poste) return res.status(404).json({ message: 'Poste introuvable' });
 
-    const candidatures = await Candidature.find({ poste: posteID })
-      .populate('candidat', '-motDePasse')
-      .populate('documents')
-      .populate('poste');
+    const candidatures = await prisma.candidature.findMany({
+      where: { posteId: posteID },
+      include: {
+        candidat: true,
+        documents: true,
+        poste: true
+      }
+    });
 
     if (!candidatures.length) {
       return res.status(400).json({ message: 'Aucune candidature à évaluer' });
     }
 
-    await EvaluationResult.deleteMany({ poste: posteID });
+    await prisma.evaluationResult.deleteMany({ where: { posteId: posteID } });
 
     /* Envoyer TOUS les candidats à l'agent pour classement */
     const batchInput = {
@@ -123,7 +139,7 @@ export const cloturerPoste = async (req, res) => {
       candidatures: candidatures.map(c => {
         const cand = c.candidat;
         return {
-          candidature_id: c._id.toString(),
+          candidature_id: c.id,
           candidat: {
             nom: cand?.nom || '',
             prenom: cand?.prenom || '',
@@ -146,10 +162,10 @@ export const cloturerPoste = async (req, res) => {
 
     if (!agentResult || agentResult.error || !agentResult.classement) {
       /* Fallback : classement simple par ordre de candidature */
-      const fallbackResults = candidatures.map((c, i) => ({
-        poste: posteID,
-        candidature: c._id,
-        candidat: c.candidat?._id,
+      const fallbackData = candidatures.map((c, i) => ({
+        posteId: posteID,
+        candidatureId: c.id,
+        candidatId: c.candidat?.id,
         score: Math.max(10, 70 - i * 10),
         decision: i === 0 ? 'ACCEPTE' : i < 3 ? 'EN_ETUDE' : 'REFUSE',
         commentaire: agentResult?.error || 'Classement de secours',
@@ -159,40 +175,48 @@ export const cloturerPoste = async (req, res) => {
         rang: i + 1,
         estChoisi: i < 3,
       }));
-      await EvaluationResult.insertMany(fallbackResults);
-      await Poste.findByIdAndUpdate(posteID, { statut: false });
-      const saved = await EvaluationResult.find({ poste: posteID })
-        .populate('candidature')
-        .populate('candidat', '-motDePasse')
-        .sort({ score: -1 });
+
+      for (const data of fallbackData) {
+        await prisma.evaluationResult.create({ data });
+      }
+
+      await prisma.poste.update({ where: { id: posteID }, data: { statut: false } });
+
+      const saved = await prisma.evaluationResult.findMany({
+        where: { posteId: posteID },
+        include: { candidature: true, candidat: true },
+        orderBy: { score: 'desc' }
+      });
       return res.status(200).json(saved);
     }
 
     /* Enregistrer les résultats classés par l'agent */
-    const results = agentResult.classement.map(item => {
-      const c = candidatures.find(c => c._id.toString() === item.candidature_id);
-      return {
-        poste: posteID,
-        candidature: c?._id,
-        candidat: c?.candidat?._id,
-        score: item.score ?? 0,
-        decision: item.decision || 'EN_ETUDE',
-        commentaire: item.commentaire || '',
-        pointsForts: item.points_forts || [],
-        pointsFaibles: item.points_faibles || [],
-        emailEnvoye: false,
-        rang: item.rang,
-        estChoisi: item.rang <= 3,
-      };
+    for (const item of agentResult.classement) {
+      const c = candidatures.find(c => c.id === item.candidature_id);
+      await prisma.evaluationResult.create({
+        data: {
+          posteId: posteID,
+          candidatureId: c?.id,
+          candidatId: c?.candidat?.id,
+          score: item.score ?? 0,
+          decision: item.decision || 'EN_ETUDE',
+          commentaire: item.commentaire || '',
+          pointsForts: item.points_forts || [],
+          pointsFaibles: item.points_faibles || [],
+          emailEnvoye: false,
+          rang: item.rang,
+          estChoisi: item.rang <= 3,
+        }
+      });
+    }
+
+    await prisma.poste.update({ where: { id: posteID }, data: { statut: false } });
+
+    const saved = await prisma.evaluationResult.findMany({
+      where: { posteId: posteID },
+      include: { candidature: true, candidat: true },
+      orderBy: { score: 'desc' }
     });
-
-    await EvaluationResult.insertMany(results);
-    await Poste.findByIdAndUpdate(posteID, { statut: false });
-
-    const saved = await EvaluationResult.find({ poste: posteID })
-      .populate('candidature')
-      .populate('candidat', '-motDePasse')
-      .sort({ score: -1 });
 
     res.status(200).json(saved);
   } catch (error) {
@@ -203,15 +227,23 @@ export const cloturerPoste = async (req, res) => {
 export const getResultats = async (req, res) => {
   try {
     const { posteID } = req.params;
-    if (!isValidID(posteID))
-      return res.status(400).json({ message: 'ID de poste invalide' });
 
-    const results = await EvaluationResult.find({ poste: posteID })
-      .populate('candidature')
-      .populate('candidat', '-motDePasse')
-      .sort({ score: -1 });
+    const results = await prisma.evaluationResult.findMany({
+      where: { posteId: posteID },
+      include: { candidature: true, candidat: true },
+      orderBy: { score: 'desc' }
+    });
 
-    res.status(200).json(results);
+    // Remove motDePasse
+    const safe = results.map(r => {
+      if (r.candidat) {
+        const { motDePasse, ...rest } = r.candidat;
+        return { ...r, candidat: rest };
+      }
+      return r;
+    });
+
+    res.status(200).json(safe);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -220,15 +252,16 @@ export const getResultats = async (req, res) => {
 export const envoyerEmails = async (req, res) => {
   try {
     const { posteID } = req.params;
-    if (!isValidID(posteID))
-      return res.status(400).json({ message: 'ID de poste invalide' });
 
-    const results = await EvaluationResult.find({ poste: posteID })
-      .populate({
-        path: 'candidature',
-        populate: { path: 'poste' },
-      })
-      .populate('candidat', '-motDePasse');
+    const results = await prisma.evaluationResult.findMany({
+      where: { posteId: posteID },
+      include: {
+        candidature: {
+          include: { poste: true }
+        },
+        candidat: true
+      }
+    });
 
     let sent = 0;
 
@@ -238,7 +271,7 @@ export const envoyerEmails = async (req, res) => {
       if (!cand || !poste) continue;
 
       const input = {
-        candidature_id: r.candidature._id.toString(),
+        candidature_id: r.candidature.id,
         candidat: {
           nom: cand.nom || '',
           prenom: cand.prenom || '',
@@ -261,14 +294,16 @@ export const envoyerEmails = async (req, res) => {
       const agentResult = await sendEmail(input);
 
       if (agentResult?.email_envoye) {
-        r.emailEnvoye = true;
-        await r.save();
+        await prisma.evaluationResult.update({
+          where: { id: r.id },
+          data: { emailEnvoye: true }
+        });
         sent++;
       }
     }
 
     if (sent > 0) {
-      await Poste.findByIdAndUpdate(posteID, { statut: false });
+      await prisma.poste.update({ where: { id: posteID }, data: { statut: false } });
     }
 
     res.status(200).json({ envoye: sent, total: results.length });

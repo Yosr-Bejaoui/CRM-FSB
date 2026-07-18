@@ -37,6 +37,26 @@ model Niveau {
   specialite   Specialite? @relation(fields: [specialiteId], references: [id])
   groupes      Groupe[]
   cours        Cours[]
+  unites       UniteEnseignement[]
+}
+
+model UniteEnseignement {
+  id           String   @id @default(uuid())
+  libelle      String
+  credits      Int
+  coefficient  Float
+  niveauId     String
+  niveau       Niveau   @relation(fields: [niveauId], references: [id])
+  modules      Module[]
+}
+
+model Module {
+  id                  String             @id @default(uuid())
+  libelle             String
+  uniteEnseignementId String
+  uniteEnseignement   UniteEnseignement  @relation(fields: [uniteEnseignementId], references: [id])
+  cours               Cours[]
+  epreuves            Epreuve[]
 }
 
 model Groupe {
@@ -65,6 +85,7 @@ model Enseignant {
   departement   Departement? @relation(fields: [departementId], references: [id])
   cours         Cours[]
   alerts        Alert[]
+  surveillances Surveillance[]
 }
 
 model Student {
@@ -83,6 +104,7 @@ model Student {
   groupe             Groupe?   @relation(fields: [groupeId], references: [id])
   absences           Absence[]
   notes              Note[]
+  resultats          ResultatDeliberation[]
 }
 
 model Cours {
@@ -92,12 +114,16 @@ model Cours {
   dateHeure    DateTime
   duree        Int
   credits      Int?
+  moduleId     String?
+  module       Module?    @relation(fields: [moduleId], references: [id])
   enseignantId String
   enseignant   Enseignant @relation(fields: [enseignantId], references: [id])
   groupeId     String
   groupe       Groupe     @relation(fields: [groupeId], references: [id])
   niveauId     String?
   niveau       Niveau?    @relation(fields: [niveauId], references: [id])
+  salleId      String?
+  salle        Salle?     @relation(fields: [salleId], references: [id])
   absences     Absence[]
   notes        Note[]
   createdAt    DateTime   @default(now())
@@ -154,6 +180,57 @@ model PasswordReset {
   expiresAt DateTime
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model ResultatDeliberation {
+  id                 String   @id @default(uuid())
+  etudiantId         String
+  student            Student  @relation(fields: [etudiantId], references: [id])
+  semestre           Int
+  anneeUniversitaire String
+  moyenne            Float
+  creditsAcquis      Int
+  mention            String   // 'Passable', 'Assez Bien', 'Bien', 'Très Bien', 'Refusé'
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model SessionExamen {
+  id        String    @id @default(uuid())
+  nom       String    // 'Principale S1', 'Rattrapage S1'
+  dateDebut DateTime
+  dateFin   DateTime
+  epreuves  Epreuve[]
+}
+
+model Salle {
+  id           String         @id @default(uuid())
+  nom          String
+  capacite     Int
+  type         String         @default("SALLE_TD") // 'AMPHI', 'LABO', 'SALLE_TD'
+  surveillances Surveillance[]
+  cours        Cours[]
+}
+
+model Epreuve {
+  id               String        @id @default(uuid())
+  sessionExamenId  String
+  sessionExamen    SessionExamen @relation(fields: [sessionExamenId], references: [id])
+  moduleId         String
+  module           Module        @relation(fields: [moduleId], references: [id])
+  dateHeure        DateTime
+  duree            Int
+  surveillances    Surveillance[]
+}
+
+model Surveillance {
+  id           String     @id @default(uuid())
+  epreuveId    String
+  epreuve      Epreuve    @relation(fields: [epreuveId], references: [id])
+  salleId      String
+  salle        Salle      @relation(fields: [salleId], references: [id])
+  enseignantId String
+  enseignant   Enseignant @relation(fields: [enseignantId], references: [id])
 }
 
 // ── Minyar Services (Candidats, Recrutements, Partenariats) ──

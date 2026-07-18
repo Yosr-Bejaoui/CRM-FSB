@@ -1,15 +1,19 @@
-import mongoose from 'mongoose';
-import Candidat from '../models/candidat.js';
-import Document from '../models/document.js';
-
-const isValidID = (id) => mongoose.Types.ObjectId.isValid(id);
+import prisma from '../config/db.js';
+import bcrypt from 'bcryptjs';
 
 export const getCandidats = async (req, res) => {
     try {
-        const candidats = await Candidat.find()
-            .select('-motDePasse')
-            .populate('documents');
-        res.status(200).json(candidats);
+        const candidats = await prisma.candidat.findMany({
+            include: { documents: true }
+        });
+        
+        // Remove motDePasse from the response
+        const safeCandidats = candidats.map(c => {
+            const { motDePasse, ...rest } = c;
+            return rest;
+        });
+        
+        res.status(200).json(safeCandidats);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -17,10 +21,21 @@ export const getCandidats = async (req, res) => {
 
 export const createCandidat = async (req, res) => {
     try {
-        const newCandidat = new Candidat(req.body);
-        await newCandidat.save();
-        const result = newCandidat.toObject();
-        delete result.motDePasse;
+        let { motDePasse, ...rest } = req.body;
+        
+        if (motDePasse) {
+            const salt = await bcrypt.genSalt(10);
+            motDePasse = await bcrypt.hash(motDePasse, salt);
+        }
+
+        const newCandidat = await prisma.candidat.create({
+            data: {
+                ...rest,
+                motDePasse
+            }
+        });
+
+        const { motDePasse: _, ...result } = newCandidat;
         res.status(201).json(result);
     } catch (error) {
         res.status(409).json({ message: error.message });
@@ -30,16 +45,17 @@ export const createCandidat = async (req, res) => {
 export const getCandidatByID = async (req, res) => {
     try {
         const { candidatID } = req.params;
-        if (!isValidID(candidatID))
-            return res.status(400).json({ message: 'Invalid candidat ID' });
 
-        const candidat = await Candidat.findById(candidatID)
-            .select('-motDePasse')
-            .populate('documents');
+        const candidat = await prisma.candidat.findUnique({
+            where: { id: candidatID },
+            include: { documents: true }
+        });
+
         if (!candidat)
             return res.status(404).json({ message: 'Candidat not found' });
 
-        res.status(200).json(candidat);
+        const { motDePasse, ...safeCandidat } = candidat;
+        res.status(200).json(safeCandidat);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -48,24 +64,22 @@ export const getCandidatByID = async (req, res) => {
 export const updateCandidatByID = async (req, res) => {
     try {
         const { candidatID } = req.params;
-        if (!isValidID(candidatID))
-            return res.status(400).json({ message: 'Invalid candidat ID' });
-
         const { motDePasse, ...safeData } = req.body;
+        
         if (motDePasse)
             return res.status(400).json({ message: 'Use /change-password to update the password' });
 
-        const updatedCandidat = await Candidat.findByIdAndUpdate(
-            candidatID,
-            safeData,
-            { new: true, runValidators: true }
-        ).select('-motDePasse');
+        const updatedCandidat = await prisma.candidat.update({
+            where: { id: candidatID },
+            data: safeData
+        });
 
-        if (!updatedCandidat)
-            return res.status(404).json({ message: 'Candidat not found' });
-
-        res.status(200).json(updatedCandidat);
+        const { motDePasse: _, ...safeResult } = updatedCandidat;
+        res.status(200).json(safeResult);
     } catch (error) {
+        if (error.code === 'P2025') {
+            return res.status(404).json({ message: 'Candidat not found' });
+        }
         res.status(500).json({ message: error.message });
     }
 };
@@ -73,20 +87,28 @@ export const updateCandidatByID = async (req, res) => {
 export const deleteCandidatByID = async (req, res) => {
     try {
         const { candidatID } = req.params;
-        if (!isValidID(candidatID))
-            return res.status(400).json({ message: 'Invalid candidat ID' });
 
-        const candidat = await Candidat.findByIdAndDelete(candidatID);
-        if (!candidat)
-            return res.status(404).json({ message: 'Candidat not found' });
+        // Delete all related documents first
+        await prisma.document.deleteMany({
+            where: { candidatId: candidatID }
+        });
 
-        await Document.deleteMany({ candidat: candidatID });
+        const candidat = await prisma.candidat.delete({
+            where: { id: candidatID }
+        });
 
-        await fetch('http://recrutement-service:5020/api/candidatures/by-candidat/' + candidatID, { method: 'DELETE' });
-        await fetch('http://partenariats-service:5030/api/candidatures-stage/by-candidat/' + candidatID, { method: 'DELETE' });
+        try {
+            await fetch('http://recrutement-service:5020/api/candidatures/by-candidat/' + candidatID, { method: 'DELETE' });
+            await fetch('http://partenariats-service:5030/api/candidatures-stage/by-candidat/' + candidatID, { method: 'DELETE' });
+        } catch (fetchErr) {
+            console.error('Failed to call other services:', fetchErr);
+        }
 
         res.status(200).json({ message: 'Candidat deleted successfully' });
     } catch (error) {
+        if (error.code === 'P2025') {
+            return res.status(404).json({ message: 'Candidat not found' });
+        }
         res.status(500).json({ message: error.message });
     }
 };
@@ -94,11 +116,11 @@ export const deleteCandidatByID = async (req, res) => {
 export const getCandidatDocuments = async (req, res) => {
     try {
         const { candidatID } = req.params;
-        if (!isValidID(candidatID))
-            return res.status(400).json({ message: 'Invalid candidat ID' });
 
-        const documents = await Document.find({ candidat: candidatID })
-            .sort({ dateGeneration: -1 });
+        const documents = await prisma.document.findMany({
+            where: { candidatId: candidatID },
+            orderBy: { dateGeneration: 'desc' }
+        });
 
         res.status(200).json(documents);
     } catch (error) {
@@ -109,18 +131,20 @@ export const getCandidatDocuments = async (req, res) => {
 export const addCandidatDocument = async (req, res) => {
     try {
         const { candidatID } = req.params;
-        if (!isValidID(candidatID))
-            return res.status(400).json({ message: 'Invalid candidat ID' });
 
-        const candidat = await Candidat.findById(candidatID);
+        const candidat = await prisma.candidat.findUnique({
+            where: { id: candidatID }
+        });
+
         if (!candidat)
             return res.status(404).json({ message: 'Candidat not found' });
 
-        const newDocument = new Document({ ...req.body, candidat: candidatID });
-        await newDocument.save();
-
-        candidat.documents.push(newDocument._id);
-        await candidat.save();
+        const newDocument = await prisma.document.create({
+            data: {
+                ...req.body,
+                candidatId: candidatID
+            }
+        });
 
         res.status(201).json(newDocument);
     } catch (error) {
@@ -131,10 +155,11 @@ export const addCandidatDocument = async (req, res) => {
 export const getDocumentByID = async (req, res) => {
     try {
         const { documentID } = req.params;
-        if (!isValidID(documentID))
-            return res.status(400).json({ message: 'Invalid document ID' });
 
-        const document = await Document.findById(documentID);
+        const document = await prisma.document.findUnique({
+            where: { id: documentID }
+        });
+
         if (!document)
             return res.status(404).json({ message: 'Document not found' });
 
@@ -147,41 +172,35 @@ export const getDocumentByID = async (req, res) => {
 export const updateDocumentByID = async (req, res) => {
     try {
         const { documentID } = req.params;
-        if (!isValidID(documentID))
-            return res.status(400).json({ message: 'Invalid document ID' });
-
         const { candidat, ...safeData } = req.body;
 
-        const updatedDocument = await Document.findByIdAndUpdate(
-            documentID,
-            safeData,
-            { new: true, runValidators: true }
-        );
-        if (!updatedDocument)
-            return res.status(404).json({ message: 'Document not found' });
+        const updatedDocument = await prisma.document.update({
+            where: { id: documentID },
+            data: safeData
+        });
 
         res.status(200).json(updatedDocument);
     } catch (error) {
+        if (error.code === 'P2025') {
+            return res.status(404).json({ message: 'Document not found' });
+        }
         res.status(500).json({ message: error.message });
     }
 };
 
 export const deleteDocumentByID = async (req, res) => {
     try {
-        const { candidatID, documentID } = req.params;
-        if (!isValidID(documentID) || !isValidID(candidatID))
-            return res.status(400).json({ message: 'Invalid ID' });
+        const { documentID } = req.params;
 
-        const document = await Document.findByIdAndDelete(documentID);
-        if (!document)
-            return res.status(404).json({ message: 'Document not found' });
-
-        await Candidat.findByIdAndUpdate(candidatID, {
-            $pull: { documents: document._id },
+        await prisma.document.delete({
+            where: { id: documentID }
         });
 
         res.status(200).json({ message: 'Document deleted successfully' });
     } catch (error) {
+        if (error.code === 'P2025') {
+            return res.status(404).json({ message: 'Document not found' });
+        }
         res.status(500).json({ message: error.message });
     }
 };

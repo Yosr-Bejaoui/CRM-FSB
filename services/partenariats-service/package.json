@@ -4,8 +4,10 @@
   "type": "module",
   "main": "index.js",
   "dependencies": {
+    "@crm/auth": "*",
     "express": "^4.21.0",
-    "mongoose": "^8.8.0",
+    "@crm/database": "*",
+    "@prisma/client": "^5.20.0",
     "bcryptjs": "^2.4.3",
     "dotenv": "^16.4.5",
     "cors": "^2.8.5"

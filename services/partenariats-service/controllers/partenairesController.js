@@ -1,11 +1,10 @@
-import mongoose from 'mongoose';
-import Partenaire from '../models/partenaire.js';
-
-const isValidID = (id) => mongoose.Types.ObjectId.isValid(id);
+import prisma from '../config/db.js';
 
 export const getAllPartenaires = async (req, res) => {
   try {
-    const partenaires = await Partenaire.find().sort({ createdAt: -1 });
+    const partenaires = await prisma.partenaire.findMany({
+      orderBy: { createdAt: 'desc' }
+    });
     res.status(200).json(partenaires);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -15,9 +14,9 @@ export const getAllPartenaires = async (req, res) => {
 export const getPartenaireById = async (req, res) => {
   try {
     const { partenaireID } = req.params;
-    if (!isValidID(partenaireID))
-      return res.status(400).json({ message: 'Invalid partenaire ID' });
-    const partenaire = await Partenaire.findById(partenaireID);
+    const partenaire = await prisma.partenaire.findUnique({
+      where: { id: partenaireID }
+    });
     if (!partenaire)
       return res.status(404).json({ message: 'Partenaire not found' });
     res.status(200).json(partenaire);
@@ -28,7 +27,7 @@ export const getPartenaireById = async (req, res) => {
 
 export const createPartenaire = async (req, res) => {
   try {
-    const newPartenaire = await Partenaire.create(req.body);
+    const newPartenaire = await prisma.partenaire.create({ data: req.body });
     res.status(201).json(newPartenaire);
   } catch (error) {
     res.status(409).json({ message: error.message });
@@ -38,14 +37,15 @@ export const createPartenaire = async (req, res) => {
 export const updatePartenaire = async (req, res) => {
   try {
     const { partenaireID } = req.params;
-    if (!isValidID(partenaireID))
-      return res.status(400).json({ message: 'Invalid partenaire ID' });
-
-    const updated = await Partenaire.findByIdAndUpdate(partenaireID, req.body, { new: true, runValidators: true });
-    if (!updated)
-      return res.status(404).json({ message: 'Partenaire not found' });
+    const updated = await prisma.partenaire.update({
+      where: { id: partenaireID },
+      data: req.body
+    });
     res.status(200).json(updated);
   } catch (error) {
+    if (error.code === 'P2025') {
+      return res.status(404).json({ message: 'Partenaire not found' });
+    }
     res.status(500).json({ message: error.message });
   }
 };
@@ -53,14 +53,12 @@ export const updatePartenaire = async (req, res) => {
 export const deletePartenaire = async (req, res) => {
   try {
     const { partenaireID } = req.params;
-    if (!isValidID(partenaireID))
-      return res.status(400).json({ message: 'Invalid partenaire ID' });
-
-    const partenaire = await Partenaire.findByIdAndDelete(partenaireID);
-    if (!partenaire)
-      return res.status(404).json({ message: 'Partenaire not found' });
+    await prisma.partenaire.delete({ where: { id: partenaireID } });
     res.status(200).json({ message: 'Partenaire deleted successfully' });
   } catch (error) {
+    if (error.code === 'P2025') {
+      return res.status(404).json({ message: 'Partenaire not found' });
+    }
     res.status(500).json({ message: error.message });
   }
 };

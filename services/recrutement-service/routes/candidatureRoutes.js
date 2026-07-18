@@ -10,9 +10,8 @@ import {
     getCandidatureDocumentByID,
     updateCandidatureDocumentByID,
     deleteCandidatureDocumentByID,
+    deleteCandidaturesByCandidat,
 } from '../controllers/candidatureControlller.js';
-import Candidature from '../models/candidature.js';
-import DocCandidature from '../models/docCandidature.js';
 
 const router = Router();
 
@@ -34,19 +33,6 @@ router.route('/:candidatureID/documents/:documentID')
     .put(updateCandidatureDocumentByID)
     .delete(deleteCandidatureDocumentByID);
 
-router.delete('/by-candidat/:candidatID', async (req, res) => {
-  try {
-    const { candidatID } = req.params;
-    const affected = await Candidature.find({ candidat: candidatID });
-    const ids = affected.map(c => c._id);
-    if (ids.length > 0) {
-      await DocCandidature.deleteMany({ candidature: { $in: ids } });
-    }
-    await Candidature.deleteMany({ candidat: candidatID });
-    res.json({ deleted: ids.length });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
+router.delete('/by-candidat/:candidatId', deleteCandidaturesByCandidat);
 
 export default router;

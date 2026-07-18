@@ -1,6 +1,9 @@
 import prisma from '../../config/prisma.js'
+import { checkConflicts } from './conflict.service.js'
 
 export const createCours = async (data) => {
+    await checkConflicts(data.dateHeure, data.duree, data.enseignantId, data.groupeId, data.salleId);
+
     const cours = await prisma.cours.create({
         data
     })
@@ -24,6 +27,15 @@ export const getCoursById = async (id) => {
 }
 
 export const updateCours = async (id, data) => {
+    const existingCours = await getCoursById(id);
+    const dateHeure = data.dateHeure || existingCours.dateHeure;
+    const duree = data.duree || existingCours.duree;
+    const enseignantId = data.enseignantId || existingCours.enseignantId;
+    const groupeId = data.groupeId || existingCours.groupeId;
+    const salleId = data.salleId !== undefined ? data.salleId : existingCours.salleId;
+
+    await checkConflicts(dateHeure, duree, enseignantId, groupeId, salleId, id);
+
     const cours = await prisma.cours.update({
         where: { id },
         data

@@ -20,6 +20,9 @@ services:
           - /api/cours
           - /api/notes
           - /api/absences
+          - /api/salles
+          - /api/examens
+          - /api/deliberation
         strip_path: false
 
   - name: notification-service
@@ -56,6 +59,14 @@ services:
           - /api/offres-stages
           - /api/candidatures-stage
           - /api/opportunites
+        strip_path: false
+
+  - name: planning-service
+    url: http://planning-service:5040
+    routes:
+      - name: planning-routes
+        paths:
+          - /api/planning
         strip_path: false
 
 

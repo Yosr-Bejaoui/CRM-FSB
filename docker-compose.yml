@@ -1,13 +1,5 @@
 version: '3.8'
 services:
-  mongo:
-    image: mongo:6.0
-    restart: unless-stopped
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongo_data:/data/db
-
   postgres:
     image: postgres:15
     restart: unless-stopped
@@ -41,6 +33,7 @@ services:
       - candidats-service
       - recrutement-service
       - partenariats-service
+      - planning-service
       - keycloak
       - copilote-service
       - risk-agent-service
@@ -70,9 +63,9 @@ services:
     build: ./services/candidats-service
     environment:
       - PORT=5010
-      - MONGODB_URI=mongodb://mongo:27017/candidatures
+      - DATABASE_URL=postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
     depends_on:
-      - mongo
+      - postgres
     ports:
       - "5010:5010"
 
@@ -80,10 +73,10 @@ services:
     build: ./services/recrutement-service
     environment:
       - PORT=5020
-      - MONGODB_URI=mongodb://mongo:27017/candidatures
+      - DATABASE_URL=postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
       - GROQ_API_KEY=${GROQ_API_KEY:-}
     depends_on:
-      - mongo
+      - postgres
     ports:
       - "5020:5020"
 
@@ -91,11 +84,21 @@ services:
     build: ./services/partenariats-service
     environment:
       - PORT=5030
-      - MONGODB_URI=mongodb://mongo:27017/candidatures
+      - DATABASE_URL=postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
     depends_on:
-      - mongo
+      - postgres
     ports:
       - "5030:5030"
+
+  planning-service:
+    build: ./services/planning-service
+    environment:
+      - PORT=5040
+      - DATABASE_URL=postgresql://crm_user:crm_password@postgres:5432/crm_db?schema=public
+    depends_on:
+      - postgres
+    ports:
+      - "5040:5040"
 
   keycloak:
     image: quay.io/keycloak/keycloak:24.0.0
@@ -148,14 +151,6 @@ services:
     ports:
       - "3006:3006"
 
-  frontend:
-    build: ./frontend
-    ports:
-      - "3000:3000"
-    volumes:
-      - ./frontend:/app
-    depends_on:
-      - api-gateway
 
   appsmith:
     image: appsmith/appsmith-ce:latest
@@ -165,7 +160,6 @@ services:
       - appsmith_data:/appsmith-stacks
 
 volumes:
-  mongo_data:
   postgres_data:
   appsmith_data:
   copilote_data:
