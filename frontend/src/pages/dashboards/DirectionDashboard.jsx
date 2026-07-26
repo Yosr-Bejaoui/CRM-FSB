@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { GraduationCap, CalendarOff, Users, Building2, Plus, Search } from 'lucide-react';
+import { GraduationCap, CalendarOff, Users, Building2, Plus, Search, Download } from 'lucide-react';
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import PageHeader from '../../components/ui/PageHeader';
 import StatCard from '../../components/ui/StatCard';
 import Badge from '../../components/ui/Badge';
+import { downloadCSV } from '../../utils/downloadCSV';
 
 const departments = [
   { name: 'Informatique', students: 412, success: 78, absence: 12 },
@@ -164,7 +165,18 @@ const DirectionDashboard = () => {
           <div className="flex items-center gap-3">
             <span className="text-sm text-slate-600">{selectedRows.length} sélectionné(s)</span>
             <button
-              onClick={() => showToast(`${selectedRows.length} département(s) exporté(s)`)}
+              onClick={() => {
+                const toExport = selectedRows.length > 0
+                  ? departments.filter(d => selectedRows.includes(d.name))
+                  : departments;
+                const headers = ['Département', 'Étudiants', 'Réussite (%)', 'Absences (%)', 'Statut'];
+                const rows = toExport.map(d => [
+                  d.name, d.students, d.success, d.absence,
+                  d.success >= 80 ? 'Bon' : d.absence > 12 ? 'Attention' : 'Moyen',
+                ]);
+                downloadCSV(headers, rows, `departements_${new Date().toISOString().slice(0, 10)}.csv`);
+                showToast(`${toExport.length} département(s) exporté(s)`);
+              }}
               className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
             >
               Exporter

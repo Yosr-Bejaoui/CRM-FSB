@@ -1,14 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import PageHeader from '../components/ui/PageHeader';
 import { Bell, AlertTriangle, Info, CheckCircle2, MoreHorizontal } from 'lucide-react';
 import Badge from '../components/ui/Badge';
-
-const MOCK_ALERTS = [
-  { id: 1, title: 'Session de rattrapage', message: 'Inscriptions ouvertes jusqu\'au 15 juin', type: 'warning', date: 'Aujourd\'hui, 10:30', read: false },
-  { id: 2, title: 'Document manquant', message: 'Attestation d\'inscription à téléverser pour validation de votre dossier', type: 'danger', date: 'Hier, 14:15', read: false },
-  { id: 3, title: 'Note de CC publiée', message: 'La note de CC pour le module "Base de données" est désormais disponible', type: 'info', date: '08 Juin 2025', read: true },
-  { id: 4, title: 'Absence justifiée acceptée', message: 'Votre justificatif médical du 05 Juin a été validé', type: 'success', date: '07 Juin 2025', read: true },
-];
+import { apiGet, apiPost } from '../api/client';
+import { useAuth } from '../hooks/useAuth';
 
 const alertIcons = {
   warning: <AlertTriangle size={20} className="text-amber-600" />,
@@ -25,18 +20,68 @@ const alertBg = {
 };
 
 const Alerts = () => {
-  const [alerts, setAlerts] = useState(MOCK_ALERTS);
-  const [filter, setFilter] = useState('all'); // 'all' or 'unread'
+  const { user } = useAuth();
+  const userId = user?._id || user?.id;
+  const [alerts, setAlerts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState('all');
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const data = await apiGet(`/dashboard-config/alerts?userId=${userId || ''}`);
+        setAlerts(data.map(a => ({
+          id: a._id,
+          title: a.titre,
+          message: a.contenu,
+          type: a.type === 'alerte' ? 'danger' : 'info',
+          date: new Date(a.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }),
+          read: a.read,
+        })));
+      } catch (err) {
+        console.error('Failed to load alerts:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    if (userId) load();
+  }, [userId]);
 
   const filteredAlerts = alerts.filter(a => filter === 'all' || !a.read);
 
-  const markAsRead = (id) => {
-    setAlerts(alerts.map(a => a.id === id ? { ...a, read: true } : a));
+  const markAsRead = async (id) => {
+    try {
+      await apiPost(`/dashboard-config/alerts/${id}/read`, { userId });
+      setAlerts(prev => prev.map(a => a.id === id ? { ...a, read: true } : a));
+    } catch (err) {
+      console.error('Failed to mark alert as read:', err);
+    }
   };
 
-  const markAllAsRead = () => {
-    setAlerts(alerts.map(a => ({ ...a, read: true })));
+  const markAllAsRead = async () => {
+    try {
+      await apiPost('/dashboard-config/alerts/read-all', { userId });
+      setAlerts(prev => prev.map(a => ({ ...a, read: true })));
+    } catch (err) {
+      console.error('Failed to mark all alerts as read:', err);
+    }
   };
+
+  if (loading) {
+    return (
+      <div className="space-y-6 max-w-4xl mx-auto">
+        <PageHeader
+          title="Notifications et Alertes"
+          description="Restez informé des mises à jour importantes concernant votre parcours"
+        />
+        <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm overflow-hidden">
+          <div className="flex items-center justify-center py-16 px-4 text-center">
+            <p className="text-sm text-slate-500">Chargement...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">

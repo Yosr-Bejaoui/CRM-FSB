@@ -18,12 +18,19 @@ import {
   Book,
   MessageSquareWarning,
   BriefcaseBusiness,
+  ClipboardList,
+  Shield,
+  UserCheck,
+  PieChart,
+  AlertTriangle,
+  UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { getNavForRole, can, ROLE_LABELS, ROLES } from '../config/roles';
 import RoleSwitcher from './RoleSwitcher';
 
 const ICONS = {
+  '/': LayoutDashboard,
   '/dashboard': LayoutDashboard,
   '/mon-dossier': UserCog,
   '/students': Users,
@@ -36,11 +43,22 @@ const ICONS = {
   '/analytics': BarChart3,
   '/enseignants': Book,
   '/planning': Calendar,
+  '/planning-section': Calendar,
   '/seances': BookOpen,
   '/salles': MapPin,
   '/assistant': Bot,
   '/mon-compte': UserCog,
-  '/users': UserCog,
+  '/users': Shield,
+  '/forms': ClipboardList,
+  '/forms-fill': ClipboardList,
+  '/polls': PieChart,
+  '/polls-vote': PieChart,
+  '/dashboard-builder': LayoutDashboard,
+  '/candidates-management': UserPlus,
+  '/partner/offers': BriefcaseBusiness,
+  '/partner/projects': BookOpen,
+  '/partner/interventions': UserCheck,
+  '/partner/sponsorship': MessageSquareWarning,
 };
 
 const NavItem = ({ item }) => {

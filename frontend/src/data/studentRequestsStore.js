@@ -25,11 +25,22 @@ const write = (key, value) => {
 
 const GATEWAY = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
+let _getToken = null;
+
+export const setTokenGetter = (getter) => {
+  _getToken = getter;
+};
+
 async function tryApi(method, path, body) {
   try {
+    const headers = { 'Content-Type': 'application/json' };
+    const token = _getToken?.();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
     const res = await fetch(`${GATEWAY}${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: body ? JSON.stringify(body) : undefined,
     });
     if (!res.ok) return null;

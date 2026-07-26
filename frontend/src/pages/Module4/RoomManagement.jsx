@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Plus, Trash2, Edit } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader';
-
-const API_URL = 'http://localhost:4000/api/rooms';
+import { useApi } from '../../hooks/useApi';
 
 const RoomManagement = () => {
+  const api = useApi();
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -17,10 +17,8 @@ const RoomManagement = () => {
 
   const fetchRooms = async () => {
     try {
-      const res = await fetch(API_URL);
-      if (!res.ok) throw new Error('Failed to fetch rooms');
-      const data = await res.json();
-      setRooms(data);
+      const data = await api.get('/api/rooms');
+      setRooms(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -32,19 +30,9 @@ const RoomManagement = () => {
     e.preventDefault();
     try {
       if (editingId) {
-        const res = await fetch(`${API_URL}/${editingId}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(formData),
-        });
-        if (!res.ok) throw new Error('Failed to update room');
+        await api.put(`/api/rooms/${editingId}`, formData);
       } else {
-        const res = await fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(formData),
-        });
-        if (!res.ok) throw new Error('Failed to create room');
+        await api.post('/api/rooms', formData);
       }
       setFormData({ name: '', type: 'Salle TD', capacity: '' });
       setEditingId(null);
@@ -57,8 +45,7 @@ const RoomManagement = () => {
   const handleDelete = async (id) => {
     if (!window.confirm('Voulez-vous vraiment supprimer cette salle ?')) return;
     try {
-      const res = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete room');
+      await api.delete(`/api/rooms/${id}`);
       fetchRooms();
     } catch (err) {
       setError(err.message);

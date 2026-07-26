@@ -28,6 +28,14 @@ function buildTransporter() {
  * caller can keep processing the rest of the batch on failure.
  */
 export async function sendRiskAlertEmail(riskResult, emailBody) {
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    console.warn(`[risk-agent] SMTP not configured — skipping email to ${riskResult.email}`);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[risk-agent] (dev) Email body that would have been sent to ${riskResult.email}:\n${emailBody}`);
+    }
+    return { success: false, error: 'SMTP not configured' };
+  }
+
   try {
     const transporter = buildTransporter();
     await transporter.sendMail({

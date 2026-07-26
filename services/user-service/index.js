@@ -14,9 +14,9 @@ app.use(cors());
 app.use(express.json());
 
 // Routes
-app.use('/users', usersRouter);
-app.use('/students', studentsRouter);
-app.use('/enseignants', enseignantsRouter);
+app.use('/api/users', usersRouter);
+app.use('/api/students', studentsRouter);
+app.use('/api/enseignants', enseignantsRouter);
 
 // Health check
 app.get('/health', (req, res) => {

@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "main": "index.js",
+  "scripts": {
+    "dev": "node index.js",
+    "postinstall": "prisma generate"
+  },
   "exports": {
     ".": "./index.js"
   }

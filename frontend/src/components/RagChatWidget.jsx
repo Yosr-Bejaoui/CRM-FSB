@@ -17,7 +17,7 @@ const INITIAL_MESSAGE = {
 };
 
 const RagChatWidget = ({ compact = false }) => {
-  const { role, user } = useAuth();
+  const { role, user, token } = useAuth();
   const [messages, setMessages] = useState([INITIAL_MESSAGE]);
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
@@ -48,6 +48,7 @@ const RagChatWidget = ({ compact = false }) => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           question: trimmedValue,
@@ -116,7 +117,7 @@ const RagChatWidget = ({ compact = false }) => {
         </div>
       </div>
 
-      <div className={`flex-1 space-y-4 overflow-y-auto bg-slate-50 px-4 py-4 ${compact ? 'max-h-[28rem]' : 'min-h-[24rem]'} `}>
+      <div className={`flex-1 space-y-4 overflow-y-auto bg-slate-50 px-4 py-4 ${compact ? 'max-h-112' : 'min-h-96'} `}>
         {messages.map((message, index) => (
           <div
             key={`${message.role}-${index}-${message.content.slice(0, 10)}`}

@@ -11,8 +11,11 @@ app.use(cors());
 app.use(express.json());
 
 app.use('/api/candidats', candidatRoutes);
+app.get('/health', (_, res) => res.json({ status: 'Candidats service is running' }));
 
 const PORT = process.env.PORT || 5010;
 connectDB().then(() => {
   app.listen(PORT, () => console.log(`Candidats service running on port ${PORT}`));
+}).catch(() => {
+  app.listen(PORT, () => console.log(`Candidats service running on port ${PORT} (no DB)`));
 });

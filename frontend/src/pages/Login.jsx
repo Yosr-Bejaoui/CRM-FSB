@@ -32,13 +32,12 @@ const Login = () => {
         if (!data.user) {
           throw new Error('Données utilisateur manquantes');
         }
-        setUser({ ...data.user, token: data.token });
-        // Role‑based redirection after login (case‑insensitive)
+        setUser(data.user, data.token);
         const role = (data.user.role || '').toUpperCase();
         if (role === 'PARTENAIRE') {
-          navigate('/partner/offers');
+          navigate('/app/partner/offers');
         } else {
-          navigate('/');
+          navigate('/app');
         }
       }
     } catch (err) {
@@ -51,7 +50,6 @@ const Login = () => {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 px-4 py-12">
       <div className="w-full max-w-md">
-        {/* Header */}
         <div className="mb-8 text-center">
           <div className="mb-4 flex justify-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 shadow-lg">
@@ -64,10 +62,8 @@ const Login = () => {
           </p>
         </div>
 
-        {/* Form Card */}
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <form className="space-y-4" onSubmit={handleSubmit}>
-            {/* Email */}
             <div>
               <label className="block text-sm font-medium text-slate-700">
                 Adresse e-mail
@@ -82,7 +78,6 @@ const Login = () => {
               />
             </div>
 
-            {/* Password */}
             {mode !== 'forgot' && (
               <div>
                 <label className="block text-sm font-medium text-slate-700">
@@ -99,21 +94,18 @@ const Login = () => {
               </div>
             )}
 
-            {/* Error Message */}
             {error && (
               <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700 border border-red-200">
                 {error}
               </div>
             )}
 
-            {/* Success Message */}
             {success && (
               <div className="rounded-lg bg-green-50 p-3 text-sm text-green-700 border border-green-200">
                 {success}
               </div>
             )}
 
-            {/* Submit Button */}
             <button
               type="submit"
               disabled={loading}
@@ -123,49 +115,35 @@ const Login = () => {
             </button>
           </form>
 
-          {/* Toggle Mode */}
           <div className="mt-4 text-center text-sm">
             {mode === 'forgot' ? (
-              <>
-                <p className="text-slate-600">
-                  Vous vous souvenez de votre mot de passe ?{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('login');
-                      setError('');
-                      setSuccess('');
-                    }}
-                    className="font-medium text-blue-600 hover:text-blue-700"
-                  >
-                    Retour à la connexion
-                  </button>
-                </p>
-              </>
+              <p className="text-slate-600">
+                Vous vous souvenez de votre mot de passe ?{' '}
+                <button
+                  type="button"
+                  onClick={() => { setMode('login'); setError(''); setSuccess(''); }}
+                  className="font-medium text-blue-600 hover:text-blue-700"
+                >
+                  Retour à la connexion
+                </button>
+              </p>
             ) : (
-              <>
-                <p className="text-slate-600">
-                  Mot de passe oublié ?{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('forgot');
-                      setError('');
-                      setSuccess('');
-                    }}
-                    className="font-medium text-blue-600 hover:text-blue-700"
-                  >
-                    Réinitialiser
-                  </button>
-                </p>
-              </>
+              <p className="text-slate-600">
+                Mot de passe oublié ?{' '}
+                <button
+                  type="button"
+                  onClick={() => { setMode('forgot'); setError(''); setSuccess(''); }}
+                  className="font-medium text-blue-600 hover:text-blue-700"
+                >
+                  Réinitialiser
+                </button>
+              </p>
             )}
           </div>
         </div>
 
-        {/* Footer Help */}
         <p className="mt-6 text-center text-xs text-slate-500">
-          Comptes de test : admin@fsb.edu.tn, karim.benali@fsb.edu.tn, ahmed.bensalah@gmail.com (Candidat), contact@techcorp.com (Partenaire)
+          Comptes de test : admin@fsb.tn / password123
         </p>
       </div>
     </div>

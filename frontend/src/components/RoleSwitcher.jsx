@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import { ChevronDown, Shield } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { MOCK_USERS, ROLE_LABELS, ROLES } from '../config/roles';
+import { ROLE_LABELS, ROLES } from '../config/roles';
+
+const ROLE_EMAILS = {
+  [ROLES.ETUDIANT]: 'amira.trabelsi@fsb.tn',
+  [ROLES.ENSEIGNANT]: 'karim.benali@fsb.tn',
+  [ROLES.ADMIN]: 'admin@fsb.tn',
+  [ROLES.AGENT_ADMINISTRATIF]: 'salma.trabelsi@fsb.tn',
+  [ROLES.CHEF_DEPARTEMENT]: 'hichem.mansouri@fsb.tn',
+  [ROLES.DIRECTION]: 'nadia.gharbi@fsb.tn',
+  [ROLES.CANDIDAT]: 'ahmed.bensalah@gmail.com',
+};
 
 const RoleSwitcher = () => {
   const { user, switchRole } = useAuth();
@@ -35,26 +45,21 @@ const RoleSwitcher = () => {
               <Shield size={14} className="text-blue-400" />
               <span className="text-xs font-medium text-slate-300">Changer de profil (démo)</span>
             </div>
-            {Object.values(ROLES).map((role) => {
-              const mockUser = MOCK_USERS[role];
-              return (
-                <button
-                  key={role}
-                  onClick={() => {
-                    switchRole(role);
-                    setOpen(false);
-                  }}
-                  className={`flex w-full flex-col px-3 py-2.5 text-left transition-colors hover:bg-white/5 ${
-                    user.role === role ? 'bg-blue-500/10' : ''
-                  }`}
-                >
-                  <span className="text-sm font-medium text-white">{ROLE_LABELS[role]}</span>
-                  <span className="text-xs text-slate-400">
-                    {mockUser.prenom} {mockUser.nom}
-                  </span>
-                </button>
-              );
-            })}
+            {Object.values(ROLES).map((role) => (
+              <button
+                key={role}
+                onClick={() => {
+                  switchRole(role);
+                  setOpen(false);
+                }}
+                className={`flex w-full flex-col px-3 py-2.5 text-left transition-colors hover:bg-white/5 ${
+                  user.role === role ? 'bg-blue-500/10' : ''
+                }`}
+              >
+                <span className="text-sm font-medium text-white">{ROLE_LABELS[role]}</span>
+                <span className="text-xs text-slate-400">{ROLE_EMAILS[role] || role}</span>
+              </button>
+            ))}
           </div>
         </>
       )}

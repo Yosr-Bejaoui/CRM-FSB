@@ -1,18 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import PageHeader from '../components/ui/PageHeader';
 import Avatar from '../components/ui/Avatar';
 import Badge from '../components/ui/Badge';
-import { Search, Plus, Edit2, Trash2, Shield, Mail, Phone, MoreHorizontal, Check, X, Info } from 'lucide-react';
+import { Search, Plus, Edit2, Trash2, Shield, Mail, Phone, MoreHorizontal, Check, X, Info, Download } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-
-const MOCK_USERS = [
-  { id: 1, name: 'Karim Ben Ali', email: 'karim.benali@fsb.edu.tn', phone: '+216 91 111 111', role: 'ENSEIGNANT', department: 'Informatique', status: 'Actif' },
-  { id: 2, name: 'Salma Trabelsi', email: 'salma.trabelsi@fsb.edu.tn', phone: '+216 92 222 222', role: 'AGENT_ADMINISTRATIF', department: 'Scolarité', status: 'Actif' },
-  { id: 3, name: 'Hichem Mansouri', email: 'hichem.mansouri@fsb.edu.tn', phone: '+216 98 123 456', role: 'CHEF_DEPARTEMENT', department: 'Informatique', status: 'Actif' },
-  { id: 4, name: 'Nadia Gharbi', email: 'nadia.gharbi@fsb.edu.tn', phone: '+216 99 888 777', role: 'DIRECTION', department: 'Direction', status: 'Actif' },
-  { id: 5, name: 'Système Admin', email: 'admin@fsb.edu.tn', phone: '+216 90 000 000', role: 'ADMIN', department: 'IT', status: 'Actif' },
-  { id: 6, name: 'Ancien Prof', email: 'ancien.prof@fsb.edu.tn', phone: '+216 22 333 444', role: 'ENSEIGNANT', department: 'Mathématiques', status: 'Inactif' },
-];
+import { apiGet } from '../api/client';
+import { downloadCSV } from '../utils/downloadCSV';
 
 const roleColors = {
   ADMIN: 'bg-rose-100 text-rose-800',
@@ -22,18 +15,63 @@ const roleColors = {
   ENSEIGNANT: 'bg-blue-100 text-blue-800',
 };
 
+function getDepartment(role) {
+  switch ((role || '').toUpperCase()) {
+    case 'ADMIN': return 'IT';
+    case 'DIRECTION': return 'Direction';
+    case 'CHEF_DEPARTEMENT': return 'Informatique';
+    case 'AGENT_ADMINISTRATIF': return 'Scolarité';
+    case 'ENSEIGNANT': return 'Enseignement';
+    default: return '—';
+  }
+}
+
 const Users = () => {
   const { can } = useAuth();
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
-  const [users, setUsers] = useState(MOCK_USERS);
-  
-  // Modal states
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalMode, setModalMode] = useState('add'); // 'add' or 'edit'
+  const [modalMode, setModalMode] = useState('add');
   const [currentUser, setCurrentUser] = useState(null);
 
   const canManage = can('users.manage');
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const [usersData, studentsData] = await Promise.all([apiGet('/users'), apiGet('/students')]);
+        const allUsers = [
+          ...usersData.map(u => ({
+            id: u.id,
+            name: `${u.prenom} ${u.nom}`,
+            email: u.email,
+            phone: u.telephone || '—',
+            role: (u.role || '').toUpperCase(),
+            department: getDepartment(u.role),
+            status: u.statut ? 'Actif' : 'Inactif',
+          })),
+          ...studentsData.map(s => ({
+            id: s.id,
+            name: `${s.prenom} ${s.nom}`,
+            email: s.email,
+            phone: s.telephone || '—',
+            role: 'ETUDIANT',
+            department: s.specialite || '—',
+            status: s.statut === 'actif' ? 'Actif' : s.statut === 'suspendu' ? 'Suspendu' : 'Actif',
+          })),
+        ];
+        setUsers(allUsers);
+      } catch (err) {
+        console.error('Failed to load users:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, []);
 
   if (!canManage) {
     return (
@@ -43,6 +81,14 @@ const Users = () => {
           <h2 className="text-xl font-semibold text-slate-900">Accès refusé</h2>
           <p className="mt-2 text-sm text-slate-500">Vous n'avez pas les permissions nécessaires pour gérer les utilisateurs.</p>
         </div>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="flex h-[50vh] items-center justify-center">
+        <p className="text-sm text-slate-500">Chargement...</p>
       </div>
     );
   }
@@ -79,16 +125,28 @@ const Users = () => {
     setIsModalOpen(false);
   };
 
+  const handleExport = () => {
+    const headers = ['Nom', 'Email', 'Téléphone', 'Rôle', 'Département', 'Statut'];
+    const rows = filtered.map(u => [u.name, u.email, u.phone, u.role, u.department, u.status]);
+    downloadCSV(headers, rows, `utilisateurs_${new Date().toISOString().slice(0, 10)}.csv`);
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Gestion des Utilisateurs"
         description="Gérez les comptes du personnel administratif et enseignant"
         actions={
-          <button onClick={() => handleOpenModal('add')} className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700">
-            <Plus size={16} />
-            Nouvel utilisateur
-          </button>
+          <div className="flex gap-2">
+            <button onClick={handleExport} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50">
+              <Download size={16} />
+              Exporter
+            </button>
+            <button onClick={() => handleOpenModal('add')} className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700">
+              <Plus size={16} />
+              Nouvel utilisateur
+            </button>
+          </div>
         }
       />
 
@@ -116,6 +174,7 @@ const Users = () => {
               <option value="CHEF_DEPARTEMENT">Chef de Département</option>
               <option value="AGENT_ADMINISTRATIF">Scolarité</option>
               <option value="ENSEIGNANT">Enseignant</option>
+              <option value="ETUDIANT">Étudiant</option>
             </select>
           </div>
         </div>
@@ -182,7 +241,6 @@ const Users = () => {
         </div>
       </div>
 
-      {/* CRUD Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-in fade-in">
           <div className="w-full max-w-md rounded-2xl bg-white shadow-xl overflow-hidden animate-in zoom-in-95">
@@ -194,7 +252,7 @@ const Users = () => {
                 <X size={20} />
               </button>
             </div>
-            
+
             <form onSubmit={handleSaveUser} className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Nom complet</label>

@@ -1,13 +1,12 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, Phone, IdCard, Building2, Users, Calendar, ChevronRight } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
-import { useStudent } from '../../hooks/useStudent';
+import { apiGet } from '../../api/client';
 import PageHeader from '../../components/ui/PageHeader';
 import Badge from '../../components/ui/Badge';
 import Avatar from '../../components/ui/Avatar';
-import StudentNotFound from '../../components/ui/StudentNotFound';
 import { ROLES } from '../../config/roles';
-import { TEACHERS } from '../../data/mockData';
 
 const INSCRIPTION_VARIANT = {
   Inscrit: 'success',
@@ -16,29 +15,31 @@ const INSCRIPTION_VARIANT = {
   Diplômé: 'brand',
 };
 
-const quickLinks = [
-  { label: 'Mes notes', path: '/app/notes' },
-  { label: 'Mes absences', path: '/app/absences' },
-  { label: 'Mes documents', path: '/app/documents' },
-  { label: 'Mon compte', path: '/app/mon-compte' },
-];
-
 const MyProfile = () => {
   const { role, user } = useAuth();
-  const { student, found } = useStudent();
-  const teacher = TEACHERS.find(
-    (item) => item.id === String(user?.id)
-      || (item.email && item.email === user?.email)
-      || (item.nom === user?.nom && item.prenom === user?.prenom),
-  ) ?? null;
-
-  const statutInscription = user.statutInscription ?? 'Inscrit';
+  const isCandidat = role === ROLES.CANDIDAT;
   const isTeacher = role === ROLES.ENSEIGNANT;
-  const displayName = `${user.prenom} ${user.nom}`.trim();
-  const title = isTeacher ? 'Mon dossier enseignant' : 'Mon dossier';
+  const [candidatData, setCandidatData] = useState(null);
+
+  useEffect(() => {
+    if (!isCandidat || !user?.email) return;
+    apiGet('/candidats')
+      .then((list) => {
+        const match = Array.isArray(list)
+          ? list.find((c) => c.email?.toLowerCase() === user.email.toLowerCase())
+          : null;
+        if (match) setCandidatData(match);
+      })
+      .catch(() => {});
+  }, [isCandidat, user?.email]);
+
+  const displayName = `${user?.prenom ?? ''} ${user?.nom ?? ''}`.trim();
+  const title = isTeacher ? 'Mon dossier enseignant' : isCandidat ? 'Mon profil candidat' : 'Mon dossier';
   const description = isTeacher
     ? 'Votre identité pédagogique et administrative'
-    : 'Votre identité académique et administrative';
+    : isCandidat
+      ? 'Vos informations de candidature'
+      : 'Votre identité académique et administrative';
 
   const teacherLinks = [
     { label: 'Mes séances', path: '/app/seances' },
@@ -47,23 +48,25 @@ const MyProfile = () => {
     { label: 'Mon compte', path: '/app/mon-compte' },
   ];
 
-  const links = isTeacher ? teacherLinks : quickLinks;
+  const candidatLinks = [
+    { label: 'Ma candidature', path: '/' },
+    { label: 'Formulaires', path: '/app/forms-fill' },
+    { label: 'Sondages', path: '/app/polls-vote' },
+    { label: 'Mon compte', path: '/app/mon-compte' },
+  ];
 
-  if (!isTeacher && !found) {
-    return (
-      <div className="space-y-6">
-        <PageHeader title={title} description={description} />
-        <StudentNotFound />
-      </div>
-    );
-  }
+  const studentLinks = [
+    { label: 'Mes notes', path: '/app/notes' },
+    { label: 'Mes absences', path: '/app/absences' },
+    { label: 'Mes documents', path: '/app/documents' },
+    { label: 'Mon compte', path: '/app/mon-compte' },
+  ];
+
+  const links = isTeacher ? teacherLinks : isCandidat ? candidatLinks : studentLinks;
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={title}
-        description={description}
-      />
+      <PageHeader title={title} description={description} />
 
       <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
@@ -72,25 +75,31 @@ const MyProfile = () => {
             <h2 className="text-xl font-semibold text-slate-900">{displayName}</h2>
             {isTeacher ? (
               <>
-                <p className="text-sm text-slate-500">{teacher?.email ?? user.email} · {teacher?.departement ?? user.departement ?? '—'}</p>
+                <p className="text-sm text-slate-500">{user?.email}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Badge variant="brand">{teacher?.grade ?? user.grade ?? 'Enseignant'}</Badge>
-                  <Badge variant="neutral">{teacher?.departement ?? user.departement ?? 'Département'}</Badge>
-                  {(teacher?.modules ?? []).slice(0, 3).map((module) => (
-                    <Badge key={module} variant="success">{module}</Badge>
-                  ))}
+                  <Badge variant="brand">Enseignant</Badge>
+                  <Badge variant="neutral">{user?.departement ?? 'Département'}</Badge>
+                </div>
+              </>
+            ) : isCandidat ? (
+              <>
+                <p className="text-sm text-slate-500">{candidatData?.email ?? user?.email}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Badge variant="brand">Candidat</Badge>
+                  {candidatData?.CIN && <Badge variant="neutral">CIN {candidatData.CIN}</Badge>}
+                  {candidatData?.statut !== undefined && (
+                    <Badge variant={candidatData.statut ? 'success' : 'danger'}>
+                      {candidatData.statut ? 'Actif' : 'Inactif'}
+                    </Badge>
+                  )}
                 </div>
               </>
             ) : (
               <>
-                <p className="text-sm text-slate-500">CIN {user.CIN ?? student.cin} · {user.anneeUniversitaire}</p>
+                <p className="text-sm text-slate-500">CIN {user?.CIN ?? '—'} · {user?.anneeUniversitaire ?? '—'}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Badge variant="brand">{user.niveau}</Badge>
-                  <Badge variant="neutral">{user.specialite}</Badge>
-                  <Badge variant="success">Groupe {student.group}</Badge>
-                  <Badge variant={INSCRIPTION_VARIANT[statutInscription] ?? 'neutral'}>
-                    {statutInscription}
-                  </Badge>
+                  {user?.niveau && <Badge variant="brand">{user.niveau}</Badge>}
+                  {user?.specialite && <Badge variant="neutral">{user.specialite}</Badge>}
                 </div>
               </>
             )}
@@ -99,30 +108,43 @@ const MyProfile = () => {
       </div>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        {isTeacher ? (
+        {isCandidat ? (
+          <>
+            <InfoCard title="Informations personnelles" items={[
+              { icon: Mail, label: 'Email', value: candidatData?.email ?? user?.email ?? '—' },
+              { icon: Phone, label: 'Téléphone', value: candidatData?.telephone ?? user?.telephone ?? '—' },
+              { icon: IdCard, label: 'CIN', value: candidatData?.CIN ?? '—' },
+            ]} />
+            <InfoCard title="Informations candidature" items={[
+              { icon: Calendar, label: 'Date d\'inscription', value: candidatData?.dateInscription ? new Date(candidatData.dateInscription).toLocaleDateString('fr-FR') : '—' },
+              { icon: Users, label: 'Statut', value: candidatData?.statut ? 'Actif' : 'Inactif' },
+              { icon: Mail, label: 'Email de contact', value: candidatData?.email ?? '—' },
+            ]} />
+          </>
+        ) : isTeacher ? (
           <>
             <InfoCard title="Informations professionnelles" items={[
-              { icon: Mail, label: 'Email institutionnel', value: teacher?.email ?? user.email },
-              { icon: Building2, label: 'Département', value: teacher?.departement ?? user.departement ?? '—' },
-              { icon: Users, label: 'Grade', value: teacher?.grade ?? user.grade ?? '—' },
+              { icon: Mail, label: 'Email institutionnel', value: user?.email ?? '—' },
+              { icon: Building2, label: 'Département', value: user?.departement ?? '—' },
+              { icon: Users, label: 'Grade', value: user?.grade ?? 'Enseignant' },
             ]} />
-            <InfoCard title="Charge d’enseignement" items={[
-              { icon: Calendar, label: 'Modules affectés', value: teacher?.modules?.length ? teacher.modules.join(' · ') : '—' },
-              { icon: Phone, label: 'Téléphone', value: user.telephone ?? '—' },
-              { icon: IdCard, label: 'Identifiant', value: user.id ?? '—' },
+            <InfoCard title="Charge d'enseignement" items={[
+              { icon: Calendar, label: 'Modules affectés', value: user?.modules?.join(' · ') ?? '—' },
+              { icon: Phone, label: 'Téléphone', value: user?.telephone ?? '—' },
+              { icon: IdCard, label: 'Identifiant', value: user?.id ?? '—' },
             ]} />
           </>
         ) : (
           <>
             <InfoCard title="Informations personnelles" items={[
-              { icon: Mail, label: 'Email', value: user.email },
-              { icon: Phone, label: 'Téléphone', value: user.telephone ?? student.phone ?? '—' },
-              { icon: IdCard, label: 'CIN', value: user.CIN ?? student.cin },
+              { icon: Mail, label: 'Email', value: user?.email ?? '—' },
+              { icon: Phone, label: 'Téléphone', value: user?.telephone ?? '—' },
+              { icon: IdCard, label: 'CIN', value: user?.CIN ?? '—' },
             ]} />
             <InfoCard title="Informations académiques" items={[
-              { icon: Building2, label: 'Département', value: user.departement ?? student.departement },
-              { icon: Users, label: 'Spécialité', value: user.specialite ?? student.specialite },
-              { icon: Calendar, label: 'Année universitaire', value: user.anneeUniversitaire ?? student.year },
+              { icon: Building2, label: 'Département', value: user?.departement ?? '—' },
+              { icon: Users, label: 'Spécialité', value: user?.specialite ?? '—' },
+              { icon: Calendar, label: 'Année universitaire', value: user?.anneeUniversitaire ?? '—' },
             ]} />
           </>
         )}

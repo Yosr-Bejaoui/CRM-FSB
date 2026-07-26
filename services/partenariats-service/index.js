@@ -17,6 +17,7 @@ app.use('/api/partenaires', partenairesRoutes);
 app.use('/api/offres-stages', offresStagesRoutes);
 app.use('/api/candidatures-stage', candidatureStagesRoutes);
 app.use('/api/opportunites', opportunitesRoutes);
+app.get('/health', (_, res) => res.json({ status: 'Partenariats service is running' }));
 
 const PORT = process.env.PORT || 5030;
 connectDB().then(() => {

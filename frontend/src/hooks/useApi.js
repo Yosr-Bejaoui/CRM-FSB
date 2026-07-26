@@ -1,13 +1,24 @@
 const GATEWAY_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
-const createApiClient = (baseUrl) => {
-  const headers = {
-    'Content-Type': 'application/json',
-  };
-
+const createApiClient = (baseUrl, getToken) => {
   const request = async (url, options = {}) => {
+    const headers = {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    };
+
+    if (getToken) {
+      const token = getToken();
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+    }
+
     const res = await fetch(`${baseUrl}${url}`, { headers, ...options });
-    if (!res.ok) throw new Error('Erreur API');
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: 'Erreur API' }));
+      throw new Error(error.message || `Erreur ${res.status}`);
+    }
     return res.json();
   };
 
@@ -23,12 +34,12 @@ const createApiClient = (baseUrl) => {
   };
 };
 
-/** All API calls go through the API Gateway (port 4000) */
-export const usePlanningApi = () => createApiClient(GATEWAY_BASE_URL);
+let _getToken = null;
 
-/** All API calls go through the API Gateway (port 4000) */
-export const useCrmApi = () => createApiClient(GATEWAY_BASE_URL);
+export const setTokenGetter = (getter) => {
+  _getToken = getter;
+};
 
-/** @deprecated Prefer usePlanningApi or useCrmApi — kept for backward compatibility */
+export const usePlanningApi = () => createApiClient(GATEWAY_BASE_URL, () => _getToken?.());
+export const useCrmApi = () => createApiClient(GATEWAY_BASE_URL, () => _getToken?.());
 export const useApi = usePlanningApi;
-

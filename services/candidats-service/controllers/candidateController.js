@@ -82,8 +82,8 @@ export const deleteCandidatByID = async (req, res) => {
 
         await Document.deleteMany({ candidat: candidatID });
 
-        await fetch('http://recrutement-service:5020/api/candidatures/by-candidat/' + candidatID, { method: 'DELETE' });
-        await fetch('http://partenariats-service:5030/api/candidatures-stage/by-candidat/' + candidatID, { method: 'DELETE' });
+        await fetch('http://localhost:5020/api/candidatures/by-candidat/' + candidatID, { method: 'DELETE' }).catch(() => {});
+        await fetch('http://localhost:5030/api/candidatures-stage/by-candidat/' + candidatID, { method: 'DELETE' }).catch(() => {});
 
         res.status(200).json({ message: 'Candidat deleted successfully' });
     } catch (error) {

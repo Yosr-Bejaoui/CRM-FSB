@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { TEACHERS } from '../data/mockData';
-
-const API_URL = 'http://localhost:4000/api/schedules';
+import { useApi } from '../hooks/useApi';
 
 const ScheduleFormModal = ({ rooms, onClose, onSuccess }) => {
+  const api = useApi();
   const [formData, setFormData] = useState({
     title: '',
     type: 'Cours',
@@ -23,14 +23,9 @@ const ScheduleFormModal = ({ rooms, onClose, onSuccess }) => {
     setLoading(true);
 
     try {
-      const res = await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Erreur lors de la création');
+      const data = await api.post('/api/schedules', formData);
+      if (data.error) {
+        throw new Error(data.error);
       }
       onSuccess();
     } catch (err) {
