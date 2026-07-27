@@ -7,7 +7,7 @@ import { startRiskScheduler } from './src/jobs/scheduler.js';
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 3006;
+const PORT = process.env.PORT || 3007;
 
 app.use(cors());
 app.use(express.json());
