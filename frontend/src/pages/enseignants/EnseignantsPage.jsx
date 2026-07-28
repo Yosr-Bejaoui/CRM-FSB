@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react';
-import toast from 'react-hot-toast';
 import { apiGet, apiPost, apiPut, apiDelete } from '../../api/client';
+
+const toast = {
+  success: (message) => console.log(message),
+  error: (message) => console.error(message),
+};
 
 export default function EnseignantsPage() {
   const [enseignants, setEnseignants] = useState([]);

@@ -39,3 +39,11 @@ export async function apiPost(path, body, method = 'POST') {
   const payload = contentType.includes('application/json') ? await response.json() : {};
   return payload.data ?? payload;
 }
+
+export async function apiPut(path, body) {
+  return apiPost(path, body, 'PUT');
+}
+
+export async function apiDelete(path) {
+  return apiPost(path, undefined, 'DELETE');
+}

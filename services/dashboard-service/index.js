@@ -20,7 +20,7 @@ app.get('/health', (_, res) => res.json({ status: 'Dashboard service is running'
 const PORT = process.env.PORT || 5050;
 const MONGODB_URI = process.env.MONGODB_URI;
 
-mongoose.connect(MONGODB_URI)
+mongoose.connect(MONGODB_URI || 'mongodb://localhost:27017/crm-education')
   .then(() => {
     console.log(`MongoDB Connected: ${mongoose.connection.host}`);
     const server = app.listen(PORT, () => console.log(`Dashboard service running on port ${PORT}`));
@@ -32,6 +32,12 @@ mongoose.connect(MONGODB_URI)
     });
   })
   .catch((err) => {
-    console.error('[Dashboard] MongoDB connection error:', err.message);
-    process.exit(1);
+    console.warn('[Dashboard] MongoDB unavailable, starting without DB:', err.message);
+    const server = app.listen(PORT, () => console.log(`Dashboard service running on port ${PORT}`));
+    server.on('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        console.log(`Port ${PORT} busy, retrying in 2s...`);
+        setTimeout(() => { server.close(); server.listen(PORT); }, 2000);
+      }
+    });
   });
