@@ -1,0 +1,17 @@
+{
+  "name": "api-gateway",
+  "version": "1.0.0",
+  "description": "API Gateway - routes requests to microservices",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node --disable-warning=DEP0060 index.js",
+    "dev": "node --disable-warning=DEP0060 index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^16.6.1",
+    "express": "^4.21.2",
+    "http-proxy": "^1.18.1"
+  }
+}

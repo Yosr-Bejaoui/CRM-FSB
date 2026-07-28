@@ -2,7 +2,6 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import alertsRouter from './src/modules/alerts/alerts.router.js';
-import { requireAuth } from '@crm/auth';
 
 dotenv.config();
 
@@ -13,7 +12,7 @@ app.use(cors());
 app.use(express.json());
 
 // Routes
-app.use('/alerts', requireAuth, alertsRouter);
+app.use('/api/alerts', alertsRouter);
 
 // Health check
 app.get('/health', (req, res) => {

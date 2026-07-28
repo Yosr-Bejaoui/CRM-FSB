@@ -60,12 +60,15 @@ export async function generateRiskEmailBody(riskResult) {
   }
 
   try {
-    const completion = await client.chat.completions.create({
-      model: GROQ_MODEL,
-      messages: [{ role: 'user', content: buildPrompt(riskResult) }],
-      temperature: 0.6,
-      max_tokens: 400,
-    });
+    const completion = await Promise.race([
+      client.chat.completions.create({
+        model: GROQ_MODEL,
+        messages: [{ role: 'user', content: buildPrompt(riskResult) }],
+        temperature: 0.6,
+        max_tokens: 400,
+      }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Groq timeout')), 10000)),
+    ]);
 
     const text = completion.choices?.[0]?.message?.content?.trim();
     if (!text) throw new Error('Empty response from Groq');

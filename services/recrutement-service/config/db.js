@@ -12,8 +12,7 @@ export const connectDB = async () => {
     await prisma.$connect();
     console.log(`PostgreSQL Connected for recrutement-service`);
   } catch (error) {
-    console.error(`Error: ${error.message}`);
-    process.exit(1);
+    console.warn(`[recrutement] MongoDB unavailable, running without DB: ${error.message}`);
   }
 };
 

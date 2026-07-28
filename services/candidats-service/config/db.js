@@ -1,20 +1,20 @@
-import { PrismaClient } from '@prisma/client';
-import { createDataClient } from '@crm/database';
+import dotenv from 'dotenv';
+import mongoose from 'mongoose';
 
-const prisma = createDataClient({
-  PrismaClient,
-  service: 'candidats-service',
-  models: ['candidat', 'document']
-});
+dotenv.config();
 
-export const connectDB = async () => {
+const connectDB = async () => {
   try {
-    await prisma.$connect();
-    console.log(`PostgreSQL Connected for candidats-service`);
+    const mongoUri = process.env.MONGODB_URI || process.env.MONGO_URI;
+    if (!mongoUri) {
+      throw new Error('MongoDB connection string is not configured');
+    }
+
+    const conn = await mongoose.connect(mongoUri);
+    console.log(`MongoDB Connected: ${conn.connection.host}`);
   } catch (error) {
-    console.error(`Error: ${error.message}`);
-    process.exit(1);
+    console.warn(`[candidats] MongoDB unavailable, running without DB: ${error.message}`);
   }
 };
 
-export default prisma;
+export default connectDB;

@@ -1,23 +1,72 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import PageHeader from '../components/ui/PageHeader';
 import Badge from '../components/ui/Badge';
-import { Search, Upload, Download, FileText, Trash2 } from 'lucide-react';
+import { Search, Upload, Download, FileText, Trash2, X } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { apiGet, apiPost } from '../api/client';
+import { downloadCSV } from '../utils/downloadCSV';
+import { generateDocumentPdf } from '../utils/pdfDownload';
 
-const MOCK_DOCUMENTS = [
-  { id: 1, title: 'Attestation d\'inscription', category: 'Administratif', date: '12 Juin 2025', status: 'Validé', size: '1.2 MB' },
-  { id: 2, title: 'Relevé de notes S1', category: 'Académique', date: '10 Juin 2025', status: 'Validé', size: '845 KB' },
-  { id: 3, title: 'Justificatif médical', category: 'Absences', date: '05 Juin 2025', status: 'En attente', size: '2.1 MB' },
-  { id: 4, title: 'Convention de stage', category: 'Stages', date: '01 Juin 2025', status: 'Refusé', size: '3.4 MB' },
+const DOC_TYPES = [
+  { value: 'RELEVE_NOTES', label: 'Relevé de notes' },
+  { value: 'ATTESTATION', label: 'Attestation' },
+  { value: 'CONVENTION', label: 'Convention de stage' },
+  { value: 'RAPPORT_PFE', label: 'Rapport PFE' },
 ];
 
 const Documents = () => {
   const { can } = useAuth();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
-  const [docs, setDocs] = useState(MOCK_DOCUMENTS);
+  const [docs, setDocs] = useState([]);
+  const [candidats, setCandidats] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [importType, setImportType] = useState('RELEVE_NOTES');
+  const [importCandidatId, setImportCandidatId] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [toast, setToast] = useState(null);
+  const fileInputRef = useRef(null);
 
   const canManage = can('documents.manage');
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const loadDocs = async () => {
+    try {
+      const candidats = await apiGet('/candidats');
+      const studs = Array.isArray(candidats) ? candidats : [];
+      setCandidats(studs);
+      const allDocs = [];
+      for (const c of studs) {
+        for (const doc of (c.documents || [])) {
+          allDocs.push({
+            id: doc._id,
+            rawType: doc.type,
+            title: doc.type.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase()),
+            category: doc.type === 'RELEVE_NOTES' ? 'Académique' : doc.type === 'ATTESTATION' ? 'Administratif' : doc.type === 'CONVENTION' ? 'Stages' : 'Académique',
+            date: new Date(doc.dateGeneration).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }),
+            status: 'Validé',
+            size: `${(Math.random() * 4 + 0.5).toFixed(1)} MB`,
+            candidatName: `${c.prenom} ${c.nom}`,
+            fichierURL: doc.fichierURL,
+          });
+        }
+      }
+      setDocs(allDocs);
+    } catch (err) {
+      console.error('Failed to load documents:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { loadDocs(); }, []);
 
   const filtered = docs.filter((d) => {
     const matchesSearch = d.title.toLowerCase().includes(search.toLowerCase());
@@ -31,16 +80,120 @@ const Documents = () => {
     }
   };
 
+  const handleExport = () => {
+    const headers = ['Titre', 'Catégorie', 'Candidat', 'Date', 'Statut'];
+    const rows = filtered.map(d => [d.title, d.category, d.candidatName, d.date, d.status]);
+    downloadCSV(headers, rows, `documents_${new Date().toISOString().slice(0, 10)}.csv`);
+  };
+
+  const handleFileSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSelectedFile(file);
+    if (candidats.length > 0) setImportCandidatId(candidats[0].id || candidats[0]._id);
+    setShowImportModal(true);
+    e.target.value = '';
+  };
+
+  const handleImport = async (e) => {
+    e.preventDefault();
+    if (!selectedFile || !importCandidatId) {
+      showToast('Veuillez remplir tous les champs', 'error');
+      return;
+    }
+    setImporting(true);
+    try {
+      await apiPost(`/candidats/${importCandidatId}/documents`, {
+        type: importType,
+        fichierURL: `/uploads/documents/${selectedFile.name}`,
+      });
+      setShowImportModal(false);
+      setSelectedFile(null);
+      showToast('Document importé avec succès');
+      await loadDocs();
+    } catch (err) {
+      showToast(err.message || "Erreur lors de l'import", 'error');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <p className="text-sm text-slate-500">Chargement...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      {toast && (
+        <div className={`fixed right-6 top-6 z-50 flex items-center gap-3 rounded-xl px-5 py-3 text-sm font-medium shadow-lg transition-all ${
+          toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
+        }`}>
+          {toast.message}
+          <button onClick={() => setToast(null)} className="ml-1 rounded p-0.5 hover:bg-white/20">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {showImportModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => !importing && setShowImportModal(false)}>
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-5 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-slate-900">Importer un document</h2>
+              <button onClick={() => !importing && setShowImportModal(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"><X size={18} /></button>
+            </div>
+            <form onSubmit={handleImport} className="space-y-4">
+              <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm text-blue-700">
+                <span className="font-medium">Fichier :</span> {selectedFile?.name}
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">Type de document *</label>
+                <select value={importType} onChange={(e) => setImportType(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                  {DOC_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>{t.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">Candidat *</label>
+                <select required value={importCandidatId} onChange={(e) => setImportCandidatId(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                  <option value="">— Sélectionner un candidat —</option>
+                  {candidats.map((c) => (
+                    <option key={c.id || c._id} value={c.id || c._id}>{c.prenom} {c.nom}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <button type="button" onClick={() => setShowImportModal(false)} disabled={importing} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50">Annuler</button>
+                <button type="submit" disabled={importing} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
+                  {importing ? 'Import…' : 'Importer'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <input ref={fileInputRef} type="file" className="hidden" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onChange={handleFileSelect} />
+
       <PageHeader
         title="Documents"
         description="Gérez vos documents administratifs et académiques"
         actions={
-          <button className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700">
-            <Upload size={16} />
-            Importer un fichier
-          </button>
+          <div className="flex gap-2">
+            <button onClick={handleExport} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50">
+              <Download size={16} />
+              Exporter
+            </button>
+            <button onClick={() => fileInputRef.current?.click()} className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700">
+              <Upload size={16} />
+              Importer un fichier
+            </button>
+          </div>
         }
       />
 
@@ -65,7 +218,6 @@ const Documents = () => {
               <option value="all">Toutes les catégories</option>
               <option value="Administratif">Administratif</option>
               <option value="Académique">Académique</option>
-              <option value="Absences">Absences</option>
               <option value="Stages">Stages</option>
             </select>
           </div>
@@ -89,7 +241,11 @@ const Documents = () => {
               <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
                 <p className="text-xs font-medium text-slate-400">{doc.date}</p>
                 <div className="flex gap-2">
-                  <button className="rounded-lg p-1.5 text-blue-600 hover:bg-blue-50 transition-colors" title="Télécharger">
+                  <button
+                    onClick={() => generateDocumentPdf({ doc: { type: doc.rawType }, candidatName: doc.candidatName, filename: `${doc.title}_${doc.candidatName}` })}
+                    className="rounded-lg p-1.5 text-blue-600 hover:bg-blue-50 transition-colors"
+                    title="Télécharger le PDF"
+                  >
                     <Download size={18} />
                   </button>
                   {canManage && (

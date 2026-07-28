@@ -4,7 +4,6 @@ import dotenv from 'dotenv';
 import usersRouter from './src/modules/users/users.router.js';
 import studentsRouter from './src/modules/students/students.router.js';
 import enseignantsRouter from './src/modules/enseignants/enseignants.router.js';
-import { requireAuth } from '@crm/auth';
 
 dotenv.config();
 
@@ -15,9 +14,9 @@ app.use(cors());
 app.use(express.json());
 
 // Routes
-app.use('/users', requireAuth, usersRouter);
-app.use('/students', requireAuth, studentsRouter);
-app.use('/enseignants', requireAuth, enseignantsRouter);
+app.use('/api/users', usersRouter);
+app.use('/api/students', studentsRouter);
+app.use('/api/enseignants', enseignantsRouter);
 
 // Health check
 app.get('/health', (req, res) => {

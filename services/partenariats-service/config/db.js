@@ -12,8 +12,7 @@ export const connectDB = async () => {
     await prisma.$connect();
     console.log(`PostgreSQL Connected for partenariats-service`);
   } catch (error) {
-    console.error(`Error: ${error.message}`);
-    process.exit(1);
+    console.warn(`[partenariats] MongoDB unavailable, running without DB: ${error.message}`);
   }
 };
 

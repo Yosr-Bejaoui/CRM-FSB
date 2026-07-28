@@ -13,7 +13,7 @@ model User {
   prenom      String
   email       String   @unique
   motDePasse  String
-  role        String   @default("etudiant")
+  role        String   @default("ETUDIANT")
   statut      Boolean  @default(true)
   telephone   String?
   createdAt   DateTime @default(now())
@@ -21,20 +21,25 @@ model User {
 }
 
 model Student {
-  id                String   @id @default(auto()) @map("_id") @db.ObjectId
-  nom               String
-  prenom            String
-  email             String   @unique
-  motDePasse        String
-  CIN               String?
-  role              String   @default("etudiant")
-  statut            String?
-  telephone         String?
-  groupeId          String?  @db.ObjectId
+  id                 String   @id @default(auto()) @map("_id") @db.ObjectId
+  nom                String
+  prenom             String
+  email              String   @unique
+  motDePasse         String?
+  CIN                String?
+  role               String   @default("ETUDIANT")
+  statut             String?
+  telephone          String?
+  groupeId           String?  @db.ObjectId
+  specialite         String?
+  niveau             String?
   anneeUniversitaire String?
-  isActive          Boolean  @default(true)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  moyenne            Float?
+  absences           Int?
+  credits            Int?
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 }
 
 model Enseignant {
@@ -42,8 +47,8 @@ model Enseignant {
   nom           String
   prenom        String
   email         String   @unique
-  motDePasse    String
-  role          String   @default("enseignant")
+  motDePasse    String?
+  role          String   @default("ENSEIGNANT")
   grade         String?
   departementId String?  @db.ObjectId
   chargeHoraire Int?
@@ -52,4 +57,12 @@ model Enseignant {
   statut        Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+}
+
+model Groupe {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  nom       String
+  niveauId  String?  @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

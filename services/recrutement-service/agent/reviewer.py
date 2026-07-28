@@ -6,10 +6,21 @@ from agent.config import GROQ_API_KEY, GROQ_MODEL, GROQ_BASE_URL, AGENT_MAX_RETR
 from agent.models import CandidatureReview, ReviewResult, BatchReviewInput, BatchReviewResult
 
 
+import re
+
+
+def _strip_fences(raw: str) -> str:
+    """Strip markdown code fences (```json ... ```) from LLM output."""
+    cleaned = raw.strip()
+    cleaned = re.sub(r'^```(?:json)?\s*\n?', '', cleaned)
+    cleaned = re.sub(r'\n?```\s*$', '', cleaned)
+    return cleaned.strip()
+
+
 SYSTEM_PROMPT = """Tu es un expert en évaluation de candidatures universitaires tunisiennes.
 Analyse le dossier fourni (candidat, poste, documents) et produit une évaluation structurée.
 
-Réponds UNIQUEMENT avec un objet JSON valide contenant :
+Réponds UNIQUEMENT avec un objet JSON valide (sans bloc de code markdown) contenant :
 - score (0-100)
 - decision ("ACCEPTE", "REFUSE", ou "EN_ETUDE")
 - commentaire (analyse détaillée en français, tu DOIS expliquer EXPLICITEMENT pourquoi tu as donné ce score exact, et ajouter un mini-paragraphe expliquant la décision que tu as prise)
@@ -119,7 +130,7 @@ def review_candidature(review: CandidatureReview) -> Optional[ReviewResult]:
                 ],
             )
             raw = resp.choices[0].message.content.strip()
-            data = json.loads(raw)
+            data = json.loads(_strip_fences(raw))
             return ReviewResult(**data)
         except Exception as e:
             print(f"[reviewer] Tentative {attempt + 1} échouée: {e}", file=sys.stderr)
@@ -152,7 +163,7 @@ def batch_review_candidatures(batch: BatchReviewInput) -> Optional[BatchReviewRe
                 ],
             )
             raw = resp.choices[0].message.content.strip()
-            data = json.loads(raw)
+            data = json.loads(_strip_fences(raw))
             return BatchReviewResult(**data)
         except Exception as e:
             print(f"[reviewer] Tentative batch {attempt + 1} échouée: {e}", file=sys.stderr)

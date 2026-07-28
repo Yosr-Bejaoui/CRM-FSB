@@ -1,42 +1,107 @@
-import { useState, useMemo } from 'react';
-import { ROLES, can } from '../config/roles';
+import { useState, useMemo, useCallback, useEffect } from 'react';
+import { MOCK_USERS, ROLES, can } from '../config/roles';
 import { AuthContext } from './authContext';
+import { getMe } from '../auth/auth';
+import { setTokenGetter as setUseApiTokenGetter } from '../hooks/useApi';
+import { setTokenGetter as setApiClientTokenGetter } from '../api/client';
+import { setTokenGetter as setStudentStoreTokenGetter } from '../data/studentRequestsStore';
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => {
-    const storedUser = localStorage.getItem('crm-user');
-    return storedUser ? JSON.parse(storedUser) : null;
+  const [user, setUserState] = useState(() => {
+    try {
+      const stored = localStorage.getItem('crm-user');
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
   });
 
-  const switchRole = (role) => {
-    // Demo mode switch - for testing with real DB
-    console.warn('switchRole is deprecated - use real database authentication instead');
-  };
+  const [token, setToken] = useState(() => localStorage.getItem('crm-token'));
+  const [booting, setBooting] = useState(() => !!localStorage.getItem('crm-token'));
 
-  const setAuthenticatedUser = (nextUser) => {
-    const safeUser = { ...nextUser, role: nextUser.role };
-    setUser(safeUser);
-    localStorage.setItem('crm-user', JSON.stringify(safeUser));
-  };
+  useEffect(() => {
+    const getter = () => token;
+    setUseApiTokenGetter(getter);
+    setApiClientTokenGetter(getter);
+    setStudentStoreTokenGetter(getter);
+  }, [token]);
 
-  const logout = () => {
-    setUser(null);
+  useEffect(() => {
+    if (!token) {
+      setUserState(null);
+      localStorage.removeItem('crm-user');
+      setBooting(false);
+      return;
+    }
+    let cancelled = false;
+    getMe(token)
+      .then((res) => {
+        if (cancelled) return;
+        const fresh = res?.user || res;
+        if (fresh?.role) {
+          setUserState(fresh);
+          localStorage.setItem('crm-user', JSON.stringify(fresh));
+        } else {
+          setUserState(null);
+          setToken(null);
+          localStorage.removeItem('crm-user');
+          localStorage.removeItem('crm-token');
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setUserState(null);
+        setToken(null);
+        localStorage.removeItem('crm-user');
+        localStorage.removeItem('crm-token');
+      })
+      .finally(() => {
+        if (!cancelled) setBooting(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  const setUser = useCallback((nextUser, nextToken) => {
+    setUserState(nextUser);
+    if (nextToken) {
+      setToken(nextToken);
+      localStorage.setItem('crm-token', nextToken);
+    }
+    if (nextUser) {
+      localStorage.setItem('crm-user', JSON.stringify(nextUser));
+    }
+  }, []);
+
+  const logout = useCallback(() => {
+    setUserState(null);
+    setToken(null);
     localStorage.removeItem('crm-user');
-  };
+    localStorage.removeItem('crm-token');
+  }, []);
+
+  const switchRole = useCallback((role) => {
+    if (MOCK_USERS[role]) {
+      const mockUser = MOCK_USERS[role];
+      setUserState(mockUser);
+      localStorage.setItem('crm-user', JSON.stringify(mockUser));
+    }
+  }, []);
 
   const value = useMemo(
     () => ({
       user,
+      token,
+      booting,
       role: user?.role ?? null,
-      switchRole,
-      setUser: setAuthenticatedUser,
+      setUser,
       logout,
-      can: (permission) => user ? can(user.role, permission) : false,
+      switchRole,
+      can: (permission) => (user ? can(user.role, permission) : false),
       isStudent: user?.role === ROLES.ETUDIANT,
       isTeacher: user?.role === ROLES.ENSEIGNANT,
       isAdmin: user?.role === ROLES.ADMIN,
     }),
-    [user],
+    [user, token, booting, setUser, logout, switchRole],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

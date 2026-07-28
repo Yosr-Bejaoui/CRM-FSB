@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  nom         String
+  prenom      String
+  email       String   @unique
+  motDePasse  String
+  role        String   @default("ETUDIANT")
+  statut      Boolean  @default(true)
+  telephone   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Student {
+  id                 String   @id @default(auto()) @map("_id") @db.ObjectId
+  nom                String
+  prenom             String
+  email              String   @unique
+  motDePasse         String?
+  CIN                String?
+  role               String   @default("ETUDIANT")
+  statut             String?
+  telephone          String?
+  groupeId           String?  @db.ObjectId
+  specialite         String?
+  niveau             String?
+  anneeUniversitaire String?
+  moyenne            Float?
+  absences           Int?
+  credits            Int?
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model Enseignant {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  nom           String
+  prenom        String
+  email         String   @unique
+  motDePasse    String?
+  role          String   @default("ENSEIGNANT")
+  grade         String?
+  departementId String?  @db.ObjectId
+  chargeHoraire Int?
+  telephone     String?
+  isActive      Boolean  @default(true)
+  statut        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Cours {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  intitule     String
+  type         String
+  dateHeure    DateTime
+  duree        Int
+  credits      Int?
+  enseignantId String   @db.ObjectId
+  groupeId     String   @db.ObjectId
+  niveauId     String?  @db.ObjectId
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Note {
+  id                 String   @id @default(auto()) @map("_id") @db.ObjectId
+  etudiantId         String   @db.ObjectId
+  coursId            String   @db.ObjectId
+  valeur             Float
+  session            String   @default("ordinaire")
+  semestre           Int?
+  anneeUniversitaire String?
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model Absence {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  etudiantId String   @db.ObjectId
+  coursId    String   @db.ObjectId
+  date       DateTime
+  justifiee  Boolean  @default(false)
+  type       String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Alert {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  titre        String
+  contenu      String
+  enseignantId String   @db.ObjectId
+  groupeId     String?  @db.ObjectId
+  type         String   @default("annonce")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Groupe {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  nom       String
+  niveauId  String?  @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
