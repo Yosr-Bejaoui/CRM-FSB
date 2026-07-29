@@ -1,11 +1,28 @@
-import React from 'react';
+import { TrendingUp, TrendingDown } from 'lucide-react';
 
-export default function StatCard({ title, value, subtitle }) {
-  return (
-    <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1rem', minWidth: '180px' }}>
-      <div style={{ fontSize: '0.9rem', color: '#64748b' }}>{title}</div>
-      <div style={{ fontSize: '1.5rem', fontWeight: 700, marginTop: '0.25rem' }}>{value}</div>
-      {subtitle ? <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '0.25rem' }}>{subtitle}</div> : null}
+const StatCard = ({ title, value, subtitle, change, trend, icon: Icon, iconBg, iconColor }) => (
+  <div className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
+    <div className="flex items-start justify-between">
+      <div className={`rounded-xl p-2.5 ${iconBg}`}>
+        <Icon size={20} className={iconColor} />
+      </div>
+      {change && (
+        <div
+          className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+            trend === 'up' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+          }`}
+        >
+          {trend === 'up' ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+          {change}
+        </div>
+      )}
     </div>
-  );
-}
+    <div className="mt-4">
+      <p className="text-sm font-medium text-slate-500">{title}</p>
+      <p className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">{value}</p>
+      {subtitle && <p className="mt-1 text-xs text-slate-400">{subtitle}</p>}
+    </div>
+  </div>
+);
+
+export default StatCard;

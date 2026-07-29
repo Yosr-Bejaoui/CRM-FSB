@@ -1,11 +1,10 @@
-import { createContext, useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { MOCK_USERS, ROLES, can } from '../config/roles';
+import { AuthContext } from './authContext';
 import { getMe } from '../auth/auth';
 import { setTokenGetter as setUseApiTokenGetter } from '../hooks/useApi';
 import { setTokenGetter as setApiClientTokenGetter } from '../api/client';
 import { setTokenGetter as setStudentStoreTokenGetter } from '../data/studentRequestsStore';
-
-export const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUserState] = useState(() => {

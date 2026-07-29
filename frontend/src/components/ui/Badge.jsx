@@ -1,16 +1,17 @@
-import React from 'react';
+const variants = {
+  success: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+  warning: 'bg-amber-50 text-amber-700 ring-amber-600/20',
+  danger: 'bg-rose-50 text-rose-700 ring-rose-600/20',
+  neutral: 'bg-slate-100 text-slate-600 ring-slate-500/10',
+  brand: 'bg-blue-50 text-blue-700 ring-blue-600/20',
+};
 
-export default function Badge({ children, tone = 'neutral' }) {
-  const styles = {
-    neutral: { background: '#e2e8f0', color: '#0f172a' },
-    success: { background: '#dcfce7', color: '#166534' },
-    danger: { background: '#fee2e2', color: '#991b1b' },
-    warning: { background: '#fef3c7', color: '#92400e' },
-  };
+const Badge = ({ children, variant = 'neutral' }) => (
+  <span
+    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${variants[variant]}`}
+  >
+    {children}
+  </span>
+);
 
-  return (
-    <span style={{ display: 'inline-block', padding: '0.25rem 0.6rem', borderRadius: '999px', fontSize: '0.8rem', ...styles[tone] }}>
-      {children}
-    </span>
-  );
-}
+export default Badge;
