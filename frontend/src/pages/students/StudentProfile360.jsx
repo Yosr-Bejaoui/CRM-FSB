@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   XCircle,
   Plus,
+  Printer,
   X,
 } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader';
@@ -24,6 +25,7 @@ import Badge from '../../components/ui/Badge';
 import Avatar from '../../components/ui/Avatar';
 import { apiGet, apiPost } from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
+import { useUI } from '../../contexts/UIContext';
 
 const formatDate = (d) => {
   if (!d) return '—';
@@ -50,6 +52,7 @@ const selectCls = 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 
 const StudentProfile360 = () => {
   const { id } = useParams();
   const { can } = useAuth();
+  const { toast: showToast } = useUI();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -58,12 +61,6 @@ const StudentProfile360 = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [addLoading, setAddLoading] = useState(false);
   const [newAbsence, setNewAbsence] = useState({ coursId: '', date: '', type: 'absence', justifiee: false });
-  const [toast, setToast] = useState(null);
-
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
-  };
 
   const isAgentOrTeacher = can('absences.manage');
 
@@ -124,7 +121,7 @@ const StudentProfile360 = () => {
   if (error || !data) {
     return (
       <div className="space-y-6">
-        <Link to="/students" className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-700">
+        <Link to="/app/students" className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-700">
           <ArrowLeft size={16} />
           Retour à la liste
         </Link>
@@ -164,17 +161,6 @@ const StudentProfile360 = () => {
 
   return (
     <div className="space-y-6">
-      {toast && (
-        <div className={`fixed right-6 top-6 z-50 flex items-center gap-3 rounded-xl px-5 py-3 text-sm font-medium shadow-lg transition-all ${
-          toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
-        }`}>
-          {toast.message}
-          <button onClick={() => setToast(null)} className="ml-1 rounded p-0.5 hover:bg-white/20">
-            <X size={14} />
-          </button>
-        </div>
-      )}
-
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => !addLoading && setShowAddModal(false)}>
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
@@ -227,51 +213,59 @@ const StudentProfile360 = () => {
         </div>
       )}
 
-      <Link to="/students" className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-700">
+      <Link to="/app/students" className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-700">
         <ArrowLeft size={16} />
         Retour à la liste
       </Link>
 
       <PageHeader
         title="Dossier étudiant 360°"
-        description="Vue complète : notes, absences, alertes et analyse IA"
+        description="Vue complète : notes, absences, alertes et suivi de risque"
+        actions={
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 rounded-md border border-[#d5dbe2] bg-[#ffffff] px-3.5 py-2 text-sm font-medium text-[#3e4852] transition-colors hover:bg-[#f6f7f8] print:hidden dark:border-[#2a303a] dark:bg-[#171b21] dark:text-[#e2e6eb] dark:hover:bg-[#1e232b]"
+          >
+            <Printer size={15} />
+            Imprimer / PDF
+          </button>
+        }
       />
 
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+      <div className="rounded-lg border border-[#e2e6eb] bg-[#ffffff] p-6 dark:border-[#232830] dark:bg-[#13161b]">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-4">
             <Avatar name={name} size="lg" />
             <div>
-              <h2 className="text-xl font-semibold text-slate-900">{name}</h2>
-              <p className="text-sm text-slate-500">
-                CIN {student.CIN || '—'} · {student.anneeUniversitaire || '—'}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <Badge variant="brand">{student.groupeId?.nom || '—'}</Badge>
-                <Badge variant="neutral">{student.specialite || '—'} · {student.niveau || '—'}</Badge>
-                <Badge variant={student.isActive ? 'success' : 'danger'}>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">{name}</h2>
+                <Badge dot variant={student.isActive ? 'success' : 'danger'}>
                   {student.statut || (student.isActive ? 'ACTIF' : 'INACTIF')}
                 </Badge>
               </div>
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-4">
-            <div className={`rounded-xl p-3 text-center ${student.moyenne < 10 ? 'bg-rose-50' : 'bg-slate-50'}`}>
-              <p className="text-xs text-slate-500">Moyenne</p>
-              <p className={`text-lg font-semibold ${student.moyenne < 10 ? 'text-rose-600' : 'text-slate-900'}`}>
-                {student.moyenne ?? '—'}/20
+              <p className="mt-1 font-mono text-xs text-slate-500 dark:text-slate-400">
+                CIN {student.CIN || '—'} · {student.groupeId?.nom || '—'} · {student.specialite || '—'} {student.niveau || ''} · {student.anneeUniversitaire || '—'}
               </p>
             </div>
-            <div className={`rounded-xl p-3 text-center ${absences.length > 5 ? 'bg-rose-50' : 'bg-slate-50'}`}>
-              <p className="text-xs text-slate-500">Absences</p>
-              <p className={`text-lg font-semibold ${absences.length > 5 ? 'text-rose-600' : 'text-slate-900'}`}>
+          </div>
+          <div className="grid grid-cols-3 gap-4 sm:gap-6">
+            <div className="border-l border-slate-100 pl-4 first:border-l-0 first:pl-0 dark:border-slate-800">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Moyenne</p>
+              <p className={`tabular-nums mt-0.5 text-xl font-semibold ${student.moyenne < 10 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-slate-100'}`}>
+                {student.moyenne ?? '—'}<span className="text-xs font-normal text-slate-400">/20</span>
+              </p>
+            </div>
+            <div className="border-l border-slate-100 pl-4 dark:border-slate-800">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Absences</p>
+              <p className={`tabular-nums mt-0.5 text-xl font-semibold ${absences.length > 5 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-slate-100'}`}>
                 {absences.length}
               </p>
             </div>
-            <div className={`rounded-xl p-3 text-center ${(student.credits ?? 0) < 20 ? 'bg-amber-50' : 'bg-slate-50'}`}>
-              <p className="text-xs text-slate-500">Crédits</p>
-              <p className={`text-lg font-semibold ${(student.credits ?? 0) < 20 ? 'text-amber-600' : 'text-slate-900'}`}>
-                {student.credits ?? '—'}/30
+            <div className="border-l border-slate-100 pl-4 dark:border-slate-800">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Crédits</p>
+              <p className={`tabular-nums mt-0.5 text-xl font-semibold ${(student.credits ?? 0) < 20 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-slate-100'}`}>
+                {student.credits ?? '—'}<span className="text-xs font-normal text-slate-400">/30</span>
               </p>
             </div>
           </div>

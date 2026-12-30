@@ -1,4 +1,5 @@
-const API_URL = `${(import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '')}/api`;
+const BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const API_URL = `${BASE_URL}/api`;
 
 let _getToken = null;
 
@@ -38,4 +39,12 @@ export async function apiPost(path, body, method = 'POST') {
   if (response.status === 204) return null;
   const payload = contentType.includes('application/json') ? await response.json() : {};
   return payload.data ?? payload;
+}
+
+export async function apiPut(path, body) {
+  return apiPost(path, body, 'PUT');
+}
+
+export async function apiDelete(path) {
+  return apiPost(path, undefined, 'DELETE');
 }

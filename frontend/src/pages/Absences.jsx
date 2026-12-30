@@ -5,7 +5,9 @@ import StatCard from '../components/ui/StatCard';
 import Avatar from '../components/ui/Avatar';
 import { CalendarOff, FileCheck, Search, Filter, Plus, Edit2, Trash2, CheckCircle, Check, X } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { apiGet, apiPost } from '../api/client';
+import { useUI } from '../contexts/UIContext';
+import { TableSkeleton } from '../components/ui/Skeleton';
+import { apiGet, apiPost, apiDelete } from '../api/client';
 import { downloadCSV } from '../utils/downloadCSV';
 
 const inputCls = 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20';
@@ -13,6 +15,7 @@ const selectCls = 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 
 
 const Absences = () => {
   const { can, user, role } = useAuth();
+  const { confirm, toast: showToast } = useUI();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [absences, setAbsences] = useState([]);
@@ -27,13 +30,7 @@ const Absences = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [addLoading, setAddLoading] = useState(false);
   const [newAbsence, setNewAbsence] = useState({ etudiantId: '', coursId: '', date: '', type: 'absence', justifiee: false });
-  const [toast, setToast] = useState(null);
   const [historyStudent, setHistoryStudent] = useState(null);
-
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
-  };
 
   useEffect(() => {
     Promise.all([
@@ -94,14 +91,31 @@ const Absences = () => {
     return matchesSearch && matchesFilter;
   });
 
-  const handleDelete = (id) => {
-    if (window.confirm('Voulez-vous vraiment supprimer cette absence ?')) {
-      setAbsences(absences.filter(a => a.id !== id));
+  const handleDelete = async (id) => {
+    const ok = await confirm({
+      title: 'Supprimer l’absence',
+      message: 'Voulez-vous vraiment supprimer cette absence ?',
+      confirmLabel: 'Supprimer',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await apiDelete(`/absences/${id}`);
+      setAbsences((prev) => prev.filter((a) => a.id !== id));
+      showToast('Absence supprimée');
+    } catch (err) {
+      showToast(err.message || 'Erreur lors de la suppression', 'error');
     }
   };
 
-  const handleJustify = (id) => {
-    setAbsences(absences.map(a => a.id === id ? { ...a, status: 'Justifiée', justifiee: true } : a));
+  const handleJustify = async (id) => {
+    try {
+      await apiPost(`/absences/${id}`, { justifiee: true }, 'PATCH');
+      setAbsences((prev) => prev.map((a) => (a.id === id ? { ...a, status: 'Justifiée', justifiee: true } : a)));
+      showToast('Absence justifiée');
+    } catch (err) {
+      showToast(err.message || 'Erreur lors de la mise à jour', 'error');
+    }
   };
 
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -116,8 +130,13 @@ const Absences = () => {
       return;
     }
     if (existing.justifiee) return;
-    setAbsences(absences.map((a) => a.id === existing.id ? { ...a, status: 'Justifiée', justifiee: true } : a));
-    showToast(`${student.prenom} ${student.nom} marqué présent`);
+    try {
+      await apiPost(`/absences/${existing.id}`, { justifiee: true }, 'PATCH');
+      setAbsences((prev) => prev.map((a) => (a.id === existing.id ? { ...a, status: 'Justifiée', justifiee: true } : a)));
+      showToast(`${student.prenom} ${student.nom} marqué présent`);
+    } catch (err) {
+      showToast(err.message || 'Erreur lors de la mise à jour', 'error');
+    }
   };
 
   const handleMarkAbsent = async (student) => {
@@ -196,7 +215,7 @@ const Absences = () => {
         studentName: studentsMap[a.etudiantId] ? `${studentsMap[a.etudiantId].prenom} ${studentsMap[a.etudiantId].nom}` : 'Inconnu',
         course: coursMap[a.coursId]?.intitule || 'Inconnu',
         type: coursMap[a.coursId]?.type || 'Cours',
-        date: new Date(a.date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }),
+        date: new Date(a.date).toISOString().slice(0, 10),
         status: a.justifiee ? 'Justifiée' : 'Non justifiée',
         justifiee: a.justifiee,
         absenceType: a.type || 'absence',
@@ -213,24 +232,13 @@ const Absences = () => {
     return (
       <div className="space-y-6">
         <PageHeader title="Gestion des Absences" description="Suivi et gestion des présences" />
-        <div className="flex items-center justify-center py-20 text-slate-500">Chargement...</div>
+        <TableSkeleton rows={6} cols={5} />
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      {toast && (
-        <div className={`fixed right-6 top-6 z-50 flex items-center gap-3 rounded-xl px-5 py-3 text-sm font-medium shadow-lg transition-all ${
-          toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
-        }`}>
-          {toast.message}
-          <button onClick={() => setToast(null)} className="ml-1 rounded p-0.5 hover:bg-white/20">
-            <X size={14} />
-          </button>
-        </div>
-      )}
-
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => !addLoading && setShowAddModal(false)}>
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
@@ -383,15 +391,12 @@ const Absences = () => {
                       </td>
                       {isTeacher && (
                         <td className="px-6 py-4 text-right">
-                          <div className="flex items-center justify-end gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+                          <div className="flex items-center justify-end gap-2 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
                             {a.status === 'Non justifiée' && (
                               <button onClick={() => handleJustify(a.id)} className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50" title="Justifier">
                                 <CheckCircle size={16} />
                               </button>
                             )}
-                            <button className="rounded-lg p-1.5 text-blue-600 hover:bg-blue-50" title="Modifier">
-                              <Edit2 size={16} />
-                            </button>
                             <button onClick={() => handleDelete(a.id)} className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50" title="Supprimer">
                               <Trash2 size={16} />
                             </button>

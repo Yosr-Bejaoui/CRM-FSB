@@ -44,7 +44,11 @@ const Alerts = () => {
         setLoading(false);
       }
     };
-    if (userId) load();
+    if (userId) {
+      load();
+    } else {
+      setLoading(false);
+    }
   }, [userId]);
 
   const filteredAlerts = alerts.filter(a => filter === 'all' || !a.read);

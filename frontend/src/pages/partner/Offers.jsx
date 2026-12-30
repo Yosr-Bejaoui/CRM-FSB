@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import PageHeader from '../../components/ui/PageHeader';
 import Badge from '../../components/ui/Badge';
+import { useUI } from '../../contexts/UIContext';
 import { Search, Plus, Edit2, Trash2, Briefcase, Eye } from 'lucide-react';
 
 const MOCK_OFFERS = [
@@ -15,14 +16,22 @@ const typeColors = {
 };
 
 const Offers = () => {
+  const { toast, confirm } = useUI();
   const [offers, setOffers] = useState(MOCK_OFFERS);
   const [search, setSearch] = useState('');
   
   const filtered = offers.filter(o => o.title.toLowerCase().includes(search.toLowerCase()));
 
-  const handleDelete = (id) => {
-    if (window.confirm('Voulez-vous supprimer cette offre ?')) {
-      setOffers(offers.filter(o => o.id !== id));
+  const handleDelete = async (id) => {
+    const ok = await confirm({
+      title: 'Supprimer l’offre',
+      message: 'Voulez-vous vraiment supprimer cette offre ?',
+      confirmLabel: 'Supprimer',
+      danger: true,
+    });
+    if (ok) {
+      setOffers((prev) => prev.filter((o) => o.id !== id));
+      toast('Offre supprimée');
     }
   };
 
@@ -92,7 +101,7 @@ const Offers = () => {
                     <Badge variant={o.status === 'Active' ? 'success' : 'neutral'}>{o.status}</Badge>
                   </td>
                   <td className="px-6 py-4 text-right">
-                    <div className="flex items-center justify-end gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+                    <div className="flex items-center justify-end gap-2 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
                       <button className="rounded-lg p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50" title="Voir les candidatures">
                         <Eye size={16} />
                       </button>

@@ -5,11 +5,13 @@ import PageHeader from '../../components/ui/PageHeader';
 import { MOCK_SCHEDULES } from '../../data/mockData';
 import { useAuth } from '../../hooks/useAuth';
 import { useApi } from '../../hooks/useApi';
+import { useUI } from '../../contexts/UIContext';
 import { ROLES } from '../../config/roles';
 
 const PlanningDashboard = () => {
   const { role, user, can } = useAuth();
   const api = useApi();
+  const { toast, confirm } = useUI();
   const canManage = can('planning.manage');
   const isStudent = role === ROLES.ETUDIANT;
   const studentGroup = user?.groupe ?? user?.group;
@@ -64,12 +66,19 @@ const PlanningDashboard = () => {
 
   const handleDelete = async (id) => {
     if (!canManage) return;
-    if (!window.confirm('Voulez-vous supprimer cette séance ?')) return;
+    const ok = await confirm({
+      title: 'Supprimer la séance',
+      message: 'Voulez-vous supprimer cette séance ?',
+      confirmLabel: 'Supprimer',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api.delete(`/api/schedules/${id}`);
+      toast('Séance supprimée');
       fetchData();
     } catch (err) {
-      alert(err.message ?? 'Erreur lors de la suppression');
+      toast(err.message ?? 'Erreur lors de la suppression', 'error');
     }
   };
 

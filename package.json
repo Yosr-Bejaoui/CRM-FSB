@@ -3,15 +3,17 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
-    "services/*",
-    "packages/*"
+    "frontend"
   ],
   "description": "CRM FSB — Monorepo (Microservices + Frontend)",
   "scripts": {
-    "dev": "node scripts/clean-ports.mjs 3001 3002 3003 3004 3005 3007 4000 5010 5020 5030 5040 5050 5173 && concurrently -n AUTH,GATEWAY,DASH,VITE -c magenta,cyan,blue,green \"npm run dev:auth\" \"npm run dev:gateway\" \"npm run dev:dashboard\" \"npm run dev:frontend\"",
-    "setup": "npm install && cd frontend && npm install && cd ../prisma && npx prisma generate",
-    "dev:frontend": "cd frontend && npm run dev",
-    "dev:clean": "node scripts/clean-ports.mjs 3001 3002 3003 3004 3005 3007 4000 5010 5020 5030 5040 5050 5173 && npx --prefix prisma prisma generate && concurrently -n AUTH,GATEWAY,DASH,VITE -c magenta,cyan,blue,green \"npm run dev:auth\" \"npm run dev:gateway\" \"npm run dev:dashboard\" \"npm --prefix frontend run dev\"",
+    "dev": "node server.mjs",
+    "build": "npm run build --workspace=frontend",
+    "start": "NODE_ENV=production node server.mjs",
+    "lint": "npm run lint --workspace=frontend",
+    "setup": "npm install",
+    "dev:frontend": "npm run dev --workspace=frontend",
+    "dev:clean": "node server.mjs",
     "dev:gateway": "cd services/api-gateway && npm run dev",
     "dev:auth": "cd services/auth-service && npm run dev",
     "dev:academic": "cd services/academic-service && npm run dev",
@@ -24,8 +26,8 @@
     "dev:notification": "cd services/notification-service && npm run dev",
     "dev:forms": "cd services/forms-service && npm run dev",
     "dev:dashboard": "cd services/dashboard-service && npm run dev",
-    "install:all": "npm install && cd frontend && npm install",
-    "start:all": "concurrently \"npm run start:gateway\" \"npm run start:auth\" \"npm run start:academic\" \"npm run start:user\" \"npm run start:candidats\" \"npm run start:recrutement\" \"npm run start:partenariats\" \"npm run start:copilote\" \"npm run start:risk\" \"npm run start:notification\" \"npm run start:forms\" \"npm run start:dashboard\"",
+    "install:all": "npm install",
+    "start:all": "node server.mjs",
     "start:gateway": "cd services/api-gateway && npm start",
     "start:auth": "cd services/auth-service && npm start",
     "start:academic": "cd services/academic-service && npm start",
@@ -43,6 +45,10 @@
     "concurrently": "^9.2.4"
   },
   "dependencies": {
-    "dotenv": "^17.4.2"
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3"
   }
 }

@@ -1,0 +1,5 @@
+{
+  "name": "FSB EduCRM",
+  "description": "Plateforme CRM académique pour la Faculté des Sciences de Bizerte — gestion des étudiants, notes, absences, planning, candidatures, formulaires, sondages et alertes.",
+  "requestFramePermissions": []
+}

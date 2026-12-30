@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useApi } from '../../hooks/useApi';
 import { useAuth } from '../../hooks/useAuth';
+import { useUI } from '../../contexts/UIContext';
 import { Plus, Trash2, Calendar, Clock } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader';
 import Badge from '../../components/ui/Badge';
@@ -11,6 +12,7 @@ const typeColor = { Cours: 'brand', TD: 'warning', TP: 'success' };
 export default function Seances() {
   const api = useApi();
   const { user } = useAuth();
+  const { toast, confirm } = useUI();
   const [seances, setSeances] = useState([]);
   const [groupes, setGroupes] = useState(['GL-31', 'GL-32', 'CI1']); // Mocked groups for demo
   const [modalOpen, setModalOpen] = useState(false);
@@ -35,21 +37,29 @@ export default function Seances() {
   const handleSave = async () => {
     try {
       await api.post('/api/cours', { ...form, enseignantId: teacher.id });
+      toast('Séance ajoutée');
       setModalOpen(false);
       fetchSeances();
       setForm({ intitule: '', type: 'Cours', dateHeure: '', duree: '', groupeId: '' });
     } catch (e) {
-      alert('Erreur: ' + e.message);
+      toast('Erreur : ' + e.message, 'error');
     }
   };
 
   const handleDelete = async (coursId) => {
-    if (!window.confirm('Supprimer cette séance ?')) return;
+    const ok = await confirm({
+      title: 'Supprimer la séance',
+      message: 'Voulez-vous vraiment supprimer cette séance ?',
+      confirmLabel: 'Supprimer',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api.delete(`/api/cours/${coursId}`);
+      toast('Séance supprimée');
       fetchSeances();
     } catch (e) {
-      alert('Erreur: ' + e.message);
+      toast('Erreur : ' + e.message, 'error');
     }
   };
 

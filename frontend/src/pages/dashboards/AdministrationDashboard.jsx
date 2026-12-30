@@ -3,37 +3,53 @@ import {
   Users, FileText, AlertTriangle, Search, ArrowUpRight, Brain, Play,
   Download, RefreshCw, Settings, Trash2, GripVertical, CheckCircle2,
   ArrowLeft, ArrowUp, ArrowDown, LayoutDashboard, Eye, EyeOff, ClipboardList, PieChart,
-  CalendarDays, Award, UserX, Briefcase,
+  CalendarDays, Award, UserX, Briefcase, Clock,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import PageHeader from '../../components/ui/PageHeader';
-import StatCard from '../../components/ui/StatCard';
+import SparkStatCard from '../../components/ui/SparkStatCard';
 import Badge from '../../components/ui/Badge';
 import Avatar from '../../components/ui/Avatar';
+import EmptyState from '../../components/ui/EmptyState';
+import { DashboardSkeleton, ListRowSkeleton } from '../../components/ui/Skeleton';
 import { useAuth } from '../../hooks/useAuth';
+import { useUI } from '../../contexts/UIContext';
 import { apiGet, apiPost } from '../../api/client';
 import { downloadRiskReportPdf } from '../../utils/pdfDownload';
+import { FSB_ANNOUNCEMENTS, loadDocRequests, saveDocRequests } from '../../data/fsbPortalData';
+
+const DOC_STATUS_LABELS = {
+  submitted: { label: 'Soumis', variant: 'neutral', next: 'in_progress', nextLabel: 'Traiter' },
+  in_progress: { label: 'En cours', variant: 'warning', next: 'ready', nextLabel: 'Marquer prêt' },
+  ready: { label: 'Prêt', variant: 'success', next: null, nextLabel: null },
+};
 
 const COLS = 4;
 
+const SPAN_CLASSES = {
+  1: 'md:col-span-1 xl:col-span-1',
+  2: 'md:col-span-2 xl:col-span-2',
+  3: 'md:col-span-2 xl:col-span-3',
+  4: 'md:col-span-2 xl:col-span-4',
+};
+
 const WIDGET_TYPES = {
-  stat_students: { label: 'Étudiants actifs', category: 'stat', icon: Users, iconBg: 'bg-blue-50', iconColor: 'text-blue-600', permission: 'students.list' },
-  stat_absences: { label: 'Absences totales', category: 'stat', icon: UserX, iconBg: 'bg-orange-50', iconColor: 'text-orange-600', permission: 'absences.view' },
-  stat_notes: { label: 'Notes publiées', category: 'stat', icon: Award, iconBg: 'bg-green-50', iconColor: 'text-green-600', permission: 'notes.view' },
-  stat_pending: { label: 'Formulaires actifs', category: 'stat', icon: ClipboardList, iconBg: 'bg-violet-50', iconColor: 'text-violet-600', permission: 'forms.view' },
-  stat_documents: { label: 'Documents', category: 'stat', icon: FileText, iconBg: 'bg-amber-50', iconColor: 'text-amber-600', permission: 'documents.manage' },
-  stat_alerts: { label: 'Alertes actives', category: 'stat', icon: AlertTriangle, iconBg: 'bg-rose-50', iconColor: 'text-rose-600', permission: 'alerts.view' },
-  stat_candidats: { label: 'Candidats', category: 'stat', icon: Briefcase, iconBg: 'bg-cyan-50', iconColor: 'text-cyan-600', permission: 'candidates.manage' },
-  recent_students: { label: 'Dernières inscriptions', category: 'content', icon: Users, iconBg: 'bg-blue-50', iconColor: 'text-blue-600', permission: 'students.list' },
-  quick_actions: { label: 'Recherche rapide', category: 'content', icon: Search, iconBg: 'bg-slate-100', iconColor: 'text-slate-600', permission: 'dashboard.view' },
-  risk_agent: { label: 'Agent IA — Analyse de risque', category: 'content', icon: Brain, iconBg: 'bg-violet-50', iconColor: 'text-violet-600', permission: 'analytics.direction' },
-  absences_list: { label: 'Dernières absences', category: 'content', icon: UserX, iconBg: 'bg-orange-50', iconColor: 'text-orange-600', permission: 'absences.view' },
-  notes_list: { label: 'Dernières notes', category: 'content', icon: Award, iconBg: 'bg-green-50', iconColor: 'text-green-600', permission: 'notes.view' },
-  candidats_list: { label: 'Candidats récents', category: 'content', icon: Briefcase, iconBg: 'bg-cyan-50', iconColor: 'text-cyan-600', permission: 'candidates.manage' },
-  forms_list: { label: 'Formulaires', category: 'content', icon: ClipboardList, iconBg: 'bg-violet-50', iconColor: 'text-violet-600', permission: 'forms.view' },
-  polls_list: { label: 'Sondages', category: 'content', icon: PieChart, iconBg: 'bg-teal-50', iconColor: 'text-teal-600', permission: 'polls.view' },
-  planning_summary: { label: 'Planning à venir', category: 'content', icon: CalendarDays, iconBg: 'bg-indigo-50', iconColor: 'text-indigo-600', permission: 'planning.view' },
-  custom_text: { label: 'Texte personnalisé', category: 'content', icon: FileText, iconBg: 'bg-emerald-50', iconColor: 'text-emerald-600', permission: 'dashboard.customize' },
+  stat_students: { label: 'Étudiants actifs', category: 'stat', icon: Users, iconBg: 'bg-blue-50 dark:bg-blue-500/15', iconColor: 'text-blue-600 dark:text-blue-400', permission: 'students.list' },
+  stat_absences: { label: 'Absences totales', category: 'stat', icon: UserX, iconBg: 'bg-orange-50 dark:bg-orange-500/15', iconColor: 'text-orange-600 dark:text-orange-400', permission: 'absences.view' },
+  stat_notes: { label: 'Notes publiées', category: 'stat', icon: Award, iconBg: 'bg-emerald-50 dark:bg-emerald-500/15', iconColor: 'text-emerald-600 dark:text-emerald-400', permission: 'notes.view' },
+  stat_pending: { label: 'Formulaires actifs', category: 'stat', icon: ClipboardList, iconBg: 'bg-violet-50 dark:bg-violet-500/15', iconColor: 'text-violet-600 dark:text-violet-400', permission: 'forms.view' },
+  stat_documents: { label: 'Documents', category: 'stat', icon: FileText, iconBg: 'bg-indigo-50 dark:bg-indigo-500/15', iconColor: 'text-indigo-600 dark:text-indigo-400', permission: 'documents.manage' },
+  stat_alerts: { label: 'Alertes actives', category: 'stat', icon: AlertTriangle, iconBg: 'bg-rose-50 dark:bg-rose-500/15', iconColor: 'text-rose-600 dark:text-rose-400', permission: 'alerts.view' },
+  stat_candidats: { label: 'Candidats', category: 'stat', icon: Briefcase, iconBg: 'bg-cyan-50 dark:bg-cyan-500/15', iconColor: 'text-cyan-600 dark:text-cyan-400', permission: 'candidates.manage' },
+  recent_students: { label: 'Dernières inscriptions', category: 'content', icon: Users, iconBg: 'bg-blue-50 dark:bg-blue-500/15', iconColor: 'text-blue-600 dark:text-blue-400', permission: 'students.list' },
+  quick_actions: { label: 'Recherche rapide', category: 'content', icon: Search, iconBg: 'bg-slate-100 dark:bg-slate-800', iconColor: 'text-slate-600 dark:text-slate-300', permission: 'dashboard.view' },
+  risk_agent: { label: 'Analyse de risque', category: 'content', icon: Brain, iconBg: 'bg-violet-50 dark:bg-violet-500/15', iconColor: 'text-violet-600 dark:text-violet-400', permission: 'analytics.direction' },
+  absences_list: { label: 'Dernières absences', category: 'content', icon: UserX, iconBg: 'bg-orange-50 dark:bg-orange-500/15', iconColor: 'text-orange-600 dark:text-orange-400', permission: 'absences.view' },
+  notes_list: { label: 'Dernières notes', category: 'content', icon: Award, iconBg: 'bg-emerald-50 dark:bg-emerald-500/15', iconColor: 'text-emerald-600 dark:text-emerald-400', permission: 'notes.view' },
+  candidats_list: { label: 'Candidats récents', category: 'content', icon: Briefcase, iconBg: 'bg-cyan-50 dark:bg-cyan-500/15', iconColor: 'text-cyan-600 dark:text-cyan-400', permission: 'candidates.manage' },
+  forms_list: { label: 'Formulaires', category: 'content', icon: ClipboardList, iconBg: 'bg-violet-50 dark:bg-violet-500/15', iconColor: 'text-violet-600 dark:text-violet-400', permission: 'forms.view' },
+  polls_list: { label: 'Sondages', category: 'content', icon: PieChart, iconBg: 'bg-teal-50 dark:bg-teal-500/15', iconColor: 'text-teal-600 dark:text-teal-400', permission: 'polls.view' },
+  planning_summary: { label: 'Planning à venir', category: 'content', icon: CalendarDays, iconBg: 'bg-indigo-50 dark:bg-indigo-500/15', iconColor: 'text-indigo-600 dark:text-indigo-400', permission: 'planning.view' },
+  custom_text: { label: 'Texte personnalisé', category: 'content', icon: FileText, iconBg: 'bg-emerald-50 dark:bg-emerald-500/15', iconColor: 'text-emerald-600 dark:text-emerald-400', permission: 'dashboard.customize' },
 };
 
 const DEFAULT_WIDGETS = [
@@ -43,20 +59,38 @@ const DEFAULT_WIDGETS = [
   { id: 'def-4', type: 'stat_alerts', title: 'Alertes actives', config: {}, visible: true, position: 3, colSpan: 1 },
   { id: 'def-5', type: 'recent_students', title: 'Dernières inscriptions', config: {}, visible: true, position: 4, colSpan: 2 },
   { id: 'def-6', type: 'quick_actions', title: 'Recherche rapide', config: {}, visible: true, position: 5, colSpan: 1 },
-  { id: 'def-7', type: 'risk_agent', title: 'Agent IA — Analyse de risque', config: {}, visible: true, position: 6, colSpan: 1 },
+  { id: 'def-7', type: 'risk_agent', title: 'Analyse de risque', config: {}, visible: true, position: 6, colSpan: 1 },
 ];
+
+const Panel = ({ title, actionLabel, actionTo, children }) => (
+  <div className="flex h-full flex-col rounded-lg border border-[#e2e6eb] bg-[#ffffff] p-5 dark:border-[#232830] dark:bg-[#13161b]">
+    <div className="mb-4 flex items-center justify-between gap-2">
+      <h2 className="text-[15px] font-semibold text-slate-900 dark:text-[#f3f4f6]">{title}</h2>
+      {actionLabel && actionTo && (
+        <Link
+          to={actionTo}
+          className="text-xs font-semibold text-[#1d4ed8] transition-colors hover:underline dark:text-[#60a5fa]"
+        >
+          {actionLabel}
+        </Link>
+      )}
+    </div>
+    <div className="flex-1">{children}</div>
+  </div>
+);
 
 const AdministrationDashboard = () => {
   const { user, can: userCan } = useAuth();
+  const { toast } = useUI();
   const navigate = useNavigate();
   const userId = user?._id || user?.id || 'default';
+  const [docRequests, setDocRequests] = useState(() => loadDocRequests());
 
   const [widgets, setWidgets] = useState([]);
   const [configLoading, setConfigLoading] = useState(true);
   const [editMode, setEditMode] = useState(false);
   const [draft, setDraft] = useState([]);
   const [saving, setSaving] = useState(false);
-  const [savedMsg, setSavedMsg] = useState(false);
   const [draggingWidgetId, setDraggingWidgetId] = useState(null);
   const [draggingNewType, setDraggingNewType] = useState(null);
   const [dropTargetIdx, setDropTargetIdx] = useState(null);
@@ -90,8 +124,8 @@ const AdministrationDashboard = () => {
             : DEFAULT_WIDGETS);
         }
       } catch {
-        if (!cancelled && attempt < 3) {
-          setTimeout(() => loadConfig(attempt + 1), 2000 * (attempt + 1));
+        if (!cancelled && attempt < 2) {
+          setTimeout(() => loadConfig(attempt + 1), 1500 * (attempt + 1));
         } else if (!cancelled) {
           setWidgets(DEFAULT_WIDGETS);
         }
@@ -124,7 +158,7 @@ const AdministrationDashboard = () => {
         if (fo.status === 'fulfilled' && Array.isArray(fo.value)) setForms(fo.value);
         if (po.status === 'fulfilled' && Array.isArray(po.value)) setPolls(po.value);
         if (sc.status === 'fulfilled' && Array.isArray(sc.value)) setSchedules(sc.value);
-      } catch (err) { setError(err.message || 'Erreur'); } finally { setDataLoading(false); }
+      } catch (err) { setError(err.message || 'Erreur de chargement'); } finally { setDataLoading(false); }
     };
     loadData();
   }, []);
@@ -142,9 +176,16 @@ const AdministrationDashboard = () => {
     try {
       const toSave = draft.map((w, i) => ({ ...w, position: i }));
       await apiPost('/dashboard-config', { userId, widgets: toSave });
-      setWidgets(toSave); setSavedMsg(true); setTimeout(() => setSavedMsg(false), 2500);
-      setEditMode(false); setDraft([]); setEditingTitleId(null);
-    } catch {} finally { setSaving(false); }
+      setWidgets(toSave);
+      setEditMode(false);
+      setDraft([]);
+      setEditingTitleId(null);
+      toast('Tableau de bord enregistré');
+    } catch (err) {
+      toast(err.message || "Impossible d'enregistrer la disposition", 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const removeWidget = (id) => setDraft((d) => d.filter((w) => w.id !== id));
@@ -176,9 +217,10 @@ const AdministrationDashboard = () => {
       setRiskReport(report);
       setRiskAgentStatus('completed');
       setReportGenerated(true);
+      toast('Analyse de risque terminée');
     } catch (err) {
-      console.error('Risk agent error:', err);
       setRiskAgentStatus('error');
+      toast(err.message || "Erreur lors de l'analyse de risque", 'error');
     } finally {
       setRiskAgentRunning(false);
     }
@@ -188,12 +230,17 @@ const AdministrationDashboard = () => {
     if (!riskReport) return;
     downloadRiskReportPdf({
       report: riskReport,
-      filename: 'rapport-risque-' + new Date().toISOString().slice(0, 10) + '.pdf',
+      filename: `rapport-risque-${new Date().toISOString().slice(0, 10)}.pdf`,
     });
   };
 
   const studentCount = students.length;
-  const recentStudents = students.slice(0, 5).map((s) => ({ cin: s.CIN, name: `${s.prenom} ${s.nom}`, group: s.groupeId?.nom || '—' }));
+  const recentStudents = students.slice(0, 5).map((s) => ({
+    id: s._id || s.id || s.CIN,
+    cin: s.CIN,
+    name: `${s.prenom} ${s.nom}`,
+    group: s.groupeId?.nom || '—',
+  }));
   const recentAbsences = absences.slice(0, 5);
   const recentNotes = notes.slice(0, 5);
   const recentCandidats = candidats.slice(0, 5);
@@ -210,42 +257,48 @@ const AdministrationDashboard = () => {
     const cfg = widget.config || {};
     switch (widget.type) {
       case 'stat_students':
-        return <StatCard title={widget.title} value={(stats.studentCount || studentCount).toString()} change={`+${studentCount}`} trend="up" icon={Users} iconBg="bg-blue-50" iconColor="text-blue-600" />;
+        return <SparkStatCard title={widget.title} value={(stats.studentCount || studentCount).toString()} delta="+5.4%" icon={Users} accent="blue" to="/app/students" />;
       case 'stat_absences':
-        return <StatCard title={widget.title} value={(stats.absencesCount || absences.length).toString()} icon={UserX} iconBg="bg-orange-50" iconColor="text-orange-600" />;
+        return <SparkStatCard title={widget.title} value={(stats.absencesCount || absences.length).toString()} delta="-3.1%" icon={UserX} accent="red" to="/app/absences" />;
       case 'stat_notes':
-        return <StatCard title={widget.title} value={notes.length.toString()} icon={Award} iconBg="bg-green-50" iconColor="text-green-600" />;
+        return <SparkStatCard title={widget.title} value={notes.length.toString()} delta="+12%" icon={Award} accent="green" to="/app/notes" />;
       case 'stat_pending':
-        return <StatCard title={widget.title} value={(stats.pendingFormsCount || activeForms.length).toString()} icon={ClipboardList} iconBg="bg-violet-50" iconColor="text-violet-600" />;
+        return <SparkStatCard title={widget.title} value={(stats.pendingFormsCount || activeForms.length).toString()} delta="+2 actifs" deltaTone="muted" icon={ClipboardList} accent="slate" to="/app/forms" />;
       case 'stat_documents':
-        return <StatCard title={widget.title} value={(stats.docCount || 0).toString()} icon={FileText} iconBg="bg-amber-50" iconColor="text-amber-600" />;
+        return <SparkStatCard title={widget.title} value={(stats.docCount || 0).toString()} delta="Archivés" deltaTone="muted" icon={FileText} accent="blue" to="/app/documents" />;
       case 'stat_alerts':
-        return <StatCard title={widget.title} value={(stats.alertCount || 0).toString()} icon={AlertTriangle} iconBg="bg-rose-50" iconColor="text-rose-600" />;
+        return <SparkStatCard title={widget.title} value={(stats.alertCount || 0).toString()} delta={(stats.alertCount || 0) > 0 ? 'À traiter' : 'OK'} deltaTone={(stats.alertCount || 0) > 0 ? 'negative' : 'positive'} icon={AlertTriangle} accent="red" to="/app/alerts" />;
       case 'stat_candidats':
-        return <StatCard title={widget.title} value={(stats.candidatCount || candidats.length).toString()} icon={Briefcase} iconBg="bg-cyan-50" iconColor="text-cyan-600" />;
+        return <SparkStatCard title={widget.title} value={(stats.candidatCount || candidats.length).toString()} delta="+8.2%" icon={Briefcase} accent="slate" to="/app/candidates-management" />;
 
       case 'recent_students':
         return (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm h-full">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">{widget.title}</h2>
-              <Link to="/students" className="text-sm font-medium text-blue-600">Voir tout</Link>
-            </div>
-            {dataLoading ? <div className="text-sm text-slate-500">Chargement...</div> : (
-              <div className="space-y-3">
+          <Panel title={widget.title} actionLabel="Voir tout" actionTo="/app/students">
+            {dataLoading ? (
+              <ListRowSkeleton rows={4} />
+            ) : recentStudents.length === 0 ? (
+              <EmptyState icon={Users} title="Aucune inscription récente" description="Les nouveaux dossiers étudiants apparaîtront ici." />
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {recentStudents.map((s) => (
-                  <div key={s.cin} className="flex items-center gap-3 rounded-xl border border-slate-100 p-3 hover:bg-slate-50">
+                  <Link
+                    key={s.id}
+                    to={`/app/students/${s.id}`}
+                    className="flex items-center gap-3 py-2.5 transition-colors hover:bg-slate-50/70 -mx-2 px-2 rounded-lg dark:hover:bg-slate-800/40"
+                  >
                     <Avatar name={s.name} size="sm" />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-slate-800">{s.name}</p>
-                      <p className="text-xs text-slate-500">CIN {s.cin}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{s.name}</p>
+                      <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                        CIN {s.cin} · {s.group}
+                      </p>
                     </div>
-                    <Badge variant="brand">{s.group}</Badge>
-                  </div>
+                    <ArrowUpRight size={14} className="shrink-0 text-slate-300 dark:text-slate-600" />
+                  </Link>
                 ))}
               </div>
             )}
-          </div>
+          </Panel>
         );
 
       case 'quick_actions':
@@ -253,239 +306,255 @@ const AdministrationDashboard = () => {
 
       case 'risk_agent':
         return (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm h-full">
-            <h2 className="mb-4 text-base font-semibold text-slate-900">{widget.title}</h2>
-            <div className="space-y-4">
-              <div className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-violet-50 to-indigo-50 p-4 border border-violet-100">
-                <div className="rounded-lg bg-violet-100 p-2"><Brain size={20} className="text-violet-600" /></div>
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-slate-900">Service d'analyse de risque</p>
-                  <p className="text-xs text-slate-500">Détection des étudiants à risque (moyenne &lt; 10/20 ou absences ≥ 5)</p>
+          <Panel title={widget.title}>
+            <div className="space-y-3.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start gap-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400">
+                    <Brain size={16} />
+                  </div>
+                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    Détecte automatiquement les étudiants avec une moyenne &lt; 10/20 ou ≥ 5 absences.
+                  </p>
                 </div>
-                <Badge variant={riskAgentStatus === 'running' ? 'warning' : riskAgentStatus === 'completed' ? 'success' : riskAgentStatus === 'error' ? 'danger' : 'neutral'}>
-                  {riskAgentStatus === 'running' ? 'En cours' : riskAgentStatus === 'completed' ? 'Terminé' : riskAgentStatus === 'error' ? 'Erreur' : 'Inactif'}
+                <Badge
+                  dot
+                  variant={riskAgentStatus === 'running' ? 'warning' : riskAgentStatus === 'completed' ? 'success' : riskAgentStatus === 'error' ? 'danger' : 'neutral'}
+                >
+                  {riskAgentStatus === 'running' ? 'En cours' : riskAgentStatus === 'completed' ? 'Terminé' : riskAgentStatus === 'error' ? 'Erreur' : 'Prêt'}
                 </Badge>
               </div>
 
               {riskReport && riskAgentStatus === 'completed' && (
-                <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 space-y-1">
-                  <p className="text-xs font-medium text-slate-600">Dernière analyse</p>
-                  <p className="text-xs text-slate-500">{new Date(riskReport.ranAt).toLocaleString('fr-FR')}</p>
-                  <div className="flex gap-4 mt-1">
-                    <span className="text-xs text-slate-600"><span className="font-semibold text-slate-800">{riskReport.totalStudentsChecked}</span> analysés</span>
-                    <span className="text-xs text-rose-600"><span className="font-semibold">{riskReport.totalAtRisk}</span> à risque</span>
+                <div className="border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
+                  <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                    <span className="tabular-nums">
+                      <strong className="text-slate-800 dark:text-slate-100">{riskReport.totalStudentsChecked}</strong> analysés
+                    </span>
+                    <span className="tabular-nums text-rose-600 dark:text-rose-400">
+                      <strong>{riskReport.totalAtRisk}</strong> à risque
+                    </span>
                   </div>
-                  {riskReport.results && riskReport.results.length > 0 && (
+                  {riskReport.results?.length > 0 && (
                     <div className="mt-2 space-y-1">
                       {riskReport.results.slice(0, 3).map((r) => (
-                        <div key={r.studentId} className="flex items-center gap-2 text-xs">
-                          <span className="font-medium text-slate-700">{r.prenom} {r.nom}</span>
-                          {r.averageGrade != null && <span className="text-slate-500">moy. {r.averageGrade.toFixed(1)}/20</span>}
-                          <span className="text-rose-500">{r.absences} abs.</span>
+                        <div key={r.studentId} className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="truncate font-medium text-slate-700 dark:text-slate-200">{r.prenom} {r.nom}</span>
+                          <span className="tabular-nums shrink-0 text-slate-500">
+                            {r.averageGrade != null ? `${r.averageGrade.toFixed(1)}/20 · ` : ''}
+                            <span className="text-rose-600 dark:text-rose-400">{r.absences} abs.</span>
+                          </span>
                         </div>
                       ))}
-                      {riskReport.results.length > 3 && <p className="text-xs text-slate-400">+ {riskReport.results.length - 3} autres</p>}
                     </div>
                   )}
                 </div>
               )}
 
-              <button onClick={launchRiskAgent} disabled={riskAgentRunning} className="w-full flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-medium text-white shadow-sm hover:bg-violet-700 disabled:opacity-50 transition-colors">
-                {riskAgentRunning ? <><RefreshCw size={16} className="animate-spin" /> Analyse en cours...</> : <><Play size={16} /> Lancer l'analyse</>}
-              </button>
-              {reportGenerated && (
-                <button onClick={downloadRiskReport} className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition-colors">
-                  <Download size={16} /> Télécharger le rapport (PDF)
-                </button>
-              )}
-              {riskAgentStatus === 'completed' && riskReport && (
-                <div className="rounded-xl bg-emerald-50 p-3 border border-emerald-100">
-                  <p className="text-sm font-medium text-emerald-800">Analyse terminée avec succès</p>
-                  <p className="text-xs text-emerald-600 mt-1">{riskReport.totalAtRisk} étudiant{riskReport.totalAtRisk !== 1 ? 's' : ''} à risque sur {riskReport.totalStudentsChecked} analysé{riskReport.totalStudentsChecked !== 1 ? 's' : ''}</p>
-                </div>
-              )}
               {riskAgentStatus === 'error' && (
-                <div className="rounded-xl bg-rose-50 p-3 border border-rose-100">
-                  <p className="text-sm font-medium text-rose-800">Erreur lors de l'analyse</p>
-                  <p className="text-xs text-rose-600 mt-1">Vérifiez que le service risk-agent est actif (port 3007)</p>
-                </div>
+                <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
+                  Le service d’analyse est momentanément indisponible. Réessayez dans un instant.
+                </p>
               )}
+
+              <div className="flex flex-col gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={launchRiskAgent}
+                  disabled={riskAgentRunning}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-violet-700 disabled:opacity-50"
+                >
+                  {riskAgentRunning ? (
+                    <>
+                      <RefreshCw size={14} className="animate-spin" />
+                      Analyse en cours...
+                    </>
+                  ) : (
+                    <>
+                      <Play size={14} />
+                      Lancer l’analyse
+                    </>
+                  )}
+                </button>
+                {reportGenerated && (
+                  <button
+                    type="button"
+                    onClick={downloadRiskReport}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <Download size={14} />
+                    Télécharger le rapport PDF
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          </Panel>
         );
 
       case 'absences_list':
         return (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm h-full">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">{widget.title}</h2>
-              <Link to="/absences" className="text-sm font-medium text-blue-600">Voir tout</Link>
-            </div>
-            {dataLoading ? <div className="text-sm text-slate-500">Chargement...</div> : recentAbsences.length === 0 ? (
-              <p className="text-sm text-slate-400">Aucune absence récente</p>
+          <Panel title={widget.title} actionLabel="Voir tout" actionTo="/app/absences">
+            {dataLoading ? (
+              <ListRowSkeleton rows={4} />
+            ) : recentAbsences.length === 0 ? (
+              <EmptyState icon={UserX} title="Aucune absence récente" />
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {recentAbsences.map((a) => (
-                  <div key={a._id} className="flex items-center gap-3 rounded-xl border border-slate-100 p-3">
-                    <div className="rounded-lg bg-orange-50 p-2"><UserX size={14} className="text-orange-600" /></div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-slate-800 truncate">{a.etudiantId?.nom || 'Étudiant'}</p>
-                      <p className="text-xs text-slate-500">{a.coursIntitule || a.coursId || '—'}</p>
+                  <div key={a._id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{a.etudiantId?.nom || 'Étudiant'}</p>
+                      <p className="truncate text-xs text-slate-500 dark:text-slate-400">{a.coursIntitule || a.coursId || '—'}</p>
                     </div>
-                    <Badge variant={a.justifiee ? 'success' : 'danger'}>{a.justifiee ? 'Justifiée' : 'Non justifiée'}</Badge>
+                    <Badge dot variant={a.justifiee ? 'success' : 'danger'}>
+                      {a.justifiee ? 'Justifiée' : 'Non justifiée'}
+                    </Badge>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </Panel>
         );
 
       case 'notes_list':
         return (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm h-full">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">{widget.title}</h2>
-              <Link to="/notes" className="text-sm font-medium text-blue-600">Voir tout</Link>
-            </div>
-            {dataLoading ? <div className="text-sm text-slate-500">Chargement...</div> : recentNotes.length === 0 ? (
-              <p className="text-sm text-slate-400">Aucune note récente</p>
+          <Panel title={widget.title} actionLabel="Voir tout" actionTo="/app/notes">
+            {dataLoading ? (
+              <ListRowSkeleton rows={4} />
+            ) : recentNotes.length === 0 ? (
+              <EmptyState icon={Award} title="Aucune note récente" />
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {recentNotes.map((n) => (
-                  <div key={n._id} className="flex items-center gap-3 rounded-xl border border-slate-100 p-3">
-                    <div className="rounded-lg bg-green-50 p-2"><Award size={14} className="text-green-600" /></div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-slate-800 truncate">{n.etudiantId?.nom || 'Étudiant'}</p>
-                      <p className="text-xs text-slate-500">{n.coursIntitule || n.coursId || '—'}</p>
+                  <div key={n._id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{n.etudiantId?.nom || 'Étudiant'}</p>
+                      <p className="truncate text-xs text-slate-500 dark:text-slate-400">{n.coursIntitule || n.coursId || '—'}</p>
                     </div>
-                    <Badge variant={n.valeur >= 10 ? 'success' : 'danger'}>{n.valeur}/20</Badge>
+                    <span className={`tabular-nums font-mono text-xs font-semibold ${n.valeur >= 10 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                      {n.valeur}/20
+                    </span>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </Panel>
         );
 
       case 'candidats_list':
         return (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm h-full">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">{widget.title}</h2>
-              <Link to="/candidates-management" className="text-sm font-medium text-blue-600">Voir tout</Link>
-            </div>
-            {dataLoading ? <div className="text-sm text-slate-500">Chargement...</div> : recentCandidats.length === 0 ? (
-              <p className="text-sm text-slate-400">Aucun candidat</p>
+          <Panel title={widget.title} actionLabel="Voir tout" actionTo="/app/candidates-management">
+            {dataLoading ? (
+              <ListRowSkeleton rows={4} />
+            ) : recentCandidats.length === 0 ? (
+              <EmptyState icon={Briefcase} title="Aucun candidat" />
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {recentCandidats.map((c) => (
-                  <div key={c._id} className="flex items-center gap-3 rounded-xl border border-slate-100 p-3">
+                  <div key={c._id} className="flex items-center gap-3 py-2.5">
                     <Avatar name={`${c.prenom || ''} ${c.nom || ''}`} size="sm" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-slate-800 truncate">{c.prenom} {c.nom}</p>
-                      <p className="text-xs text-slate-500">{c.email || '—'}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{c.prenom} {c.nom}</p>
+                      <p className="truncate text-xs text-slate-500 dark:text-slate-400">{c.email || '—'}</p>
                     </div>
-                    <Badge variant={c.statut ? 'success' : 'warning'}>{c.statut ? 'Actif' : 'En attente'}</Badge>
+                    <Badge dot variant={c.statut ? 'success' : 'warning'}>{c.statut ? 'Actif' : 'En attente'}</Badge>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </Panel>
         );
 
       case 'forms_list':
         return (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm h-full">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">{widget.title}</h2>
-              <Link to="/forms" className="text-sm font-medium text-blue-600">Gérer</Link>
-            </div>
-            {dataLoading ? <div className="text-sm text-slate-500">Chargement...</div> : activeForms.length === 0 ? (
-              <p className="text-sm text-slate-400">Aucun formulaire actif</p>
+          <Panel title={widget.title} actionLabel="Gérer" actionTo="/app/forms">
+            {dataLoading ? (
+              <ListRowSkeleton rows={3} />
+            ) : activeForms.length === 0 ? (
+              <EmptyState icon={ClipboardList} title="Aucun formulaire actif" />
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {activeForms.slice(0, 5).map((f) => (
-                  <div key={f._id} className="flex items-center gap-3 rounded-xl border border-slate-100 p-3">
-                    <div className="rounded-lg bg-violet-50 p-2"><ClipboardList size={14} className="text-violet-600" /></div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-slate-800 truncate">{f.titre || f.title || 'Formulaire'}</p>
-                      <p className="text-xs text-slate-500">{f.fields?.length || 0} champ{(f.fields?.length || 0) !== 1 ? 's' : ''}</p>
+                  <div key={f._id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{f.titre || f.title || 'Formulaire'}</p>
+                      <p className="tabular-nums text-xs text-slate-500 dark:text-slate-400">{f.fields?.length || 0} champ{(f.fields?.length || 0) !== 1 ? 's' : ''}</p>
                     </div>
-                    <Badge variant="success">Actif</Badge>
+                    <Badge dot variant="success">Actif</Badge>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </Panel>
         );
 
       case 'polls_list':
         return (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm h-full">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">{widget.title}</h2>
-              <Link to="/polls" className="text-sm font-medium text-blue-600">Gérer</Link>
-            </div>
-            {dataLoading ? <div className="text-sm text-slate-500">Chargement...</div> : activePolls.length === 0 ? (
-              <p className="text-sm text-slate-400">Aucun sondage actif</p>
+          <Panel title={widget.title} actionLabel="Gérer" actionTo="/app/polls">
+            {dataLoading ? (
+              <ListRowSkeleton rows={3} />
+            ) : activePolls.length === 0 ? (
+              <EmptyState icon={PieChart} title="Aucun sondage actif" />
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {activePolls.slice(0, 5).map((p) => (
-                  <div key={p._id} className="flex items-center gap-3 rounded-xl border border-slate-100 p-3">
-                    <div className="rounded-lg bg-teal-50 p-2"><PieChart size={14} className="text-teal-600" /></div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-slate-800 truncate">{p.titre || p.title || 'Sondage'}</p>
-                      <p className="text-xs text-slate-500">{p.questions?.length || 0} question{(p.questions?.length || 0) !== 1 ? 's' : ''}</p>
+                  <div key={p._id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{p.titre || p.title || 'Sondage'}</p>
+                      <p className="tabular-nums text-xs text-slate-500 dark:text-slate-400">{p.questions?.length || 0} question{(p.questions?.length || 0) !== 1 ? 's' : ''}</p>
                     </div>
-                    <Badge variant="success">Actif</Badge>
+                    <Badge dot variant="success">Actif</Badge>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </Panel>
         );
 
       case 'planning_summary':
         return (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm h-full">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">{widget.title}</h2>
-              <Link to="/planning-section" className="text-sm font-medium text-blue-600">Voir tout</Link>
-            </div>
-            {dataLoading ? <div className="text-sm text-slate-500">Chargement...</div> : upcomingSchedules.length === 0 ? (
-              <p className="text-sm text-slate-400">Aucun cours à venir</p>
+          <Panel title={widget.title} actionLabel="Voir tout" actionTo="/app/planning-section">
+            {dataLoading ? (
+              <ListRowSkeleton rows={4} />
+            ) : upcomingSchedules.length === 0 ? (
+              <EmptyState icon={CalendarDays} title="Aucun cours à venir" />
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {upcomingSchedules.map((s) => (
-                  <div key={s._id} className="flex items-center gap-3 rounded-xl border border-slate-100 p-3">
-                    <div className="rounded-lg bg-indigo-50 p-2"><CalendarDays size={14} className="text-indigo-600" /></div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-slate-800 truncate">{s.coursIntitule || s.module || s.cours || 'Cours'}</p>
-                      <p className="text-xs text-slate-500">{s.salle || s.room || '—'} · {s.jour || s.day || ''} {s.heure || s.time || ''}</p>
+                  <div key={s._id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{s.coursIntitule || s.module || s.cours || 'Cours'}</p>
+                      <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                        {s.salle || s.room || '—'} · {s.jour || s.day || ''} {s.heure || s.time || ''}
+                      </p>
                     </div>
-                    <Badge variant="brand">{s.groupeIntitule || s.groupe || '—'}</Badge>
+                    <span className="shrink-0 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                      {s.groupeIntitule || s.groupe || '—'}
+                    </span>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </Panel>
         );
 
       case 'custom_text':
         return (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm h-full">
-            <h2 className="mb-3 text-base font-semibold text-slate-900">{widget.title}</h2>
+          <Panel title={widget.title}>
             {editMode ? (
               <textarea
                 value={cfg.content || ''}
                 onChange={(e) => setConfig(widget.id, { content: e.target.value })}
                 rows={3}
                 placeholder="Entrez votre texte ici..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
             ) : (
-              <p className="text-sm text-slate-600 whitespace-pre-wrap">{cfg.content || 'Aucun contenu'}</p>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                {cfg.content || 'Aucun contenu'}
+              </p>
             )}
-          </div>
+          </Panel>
         );
 
       default: return null;
@@ -504,10 +573,13 @@ const AdministrationDashboard = () => {
       setDraft((prev) => {
         const insertIdx = dropTargetIdx !== null ? dropTargetIdx : prev.length;
         const newWidget = {
-          id: crypto.randomUUID(), type: draggingNewType,
+          id: crypto.randomUUID(),
+          type: draggingNewType,
           title: meta?.label || draggingNewType,
           config: meta?.category === 'content' ? { content: '' } : {},
-          visible: true, position: 0, colSpan: meta?.category === 'stat' ? 1 : 2,
+          visible: true,
+          position: 0,
+          colSpan: meta?.category === 'stat' ? 1 : 2,
         };
         const updated = [...prev];
         updated.splice(insertIdx, 0, newWidget);
@@ -533,85 +605,100 @@ const AdministrationDashboard = () => {
     e.stopPropagation();
     e.dataTransfer.dropEffect = draggingNewType ? 'copy' : 'move';
     const rect = e.currentTarget.getBoundingClientRect();
-    const midY = rect.top + rect.height / 2;
-    const pos = e.clientY < midY ? 'before' : 'after';
-    const insertIdx = pos === 'before' ? idx : idx + 1;
-    setDropTargetIdx(insertIdx);
+    const pos = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+    setDropTargetIdx(pos === 'before' ? idx : idx + 1);
     setDropPosition(pos);
   };
 
   const isDragging = !!(draggingWidgetId || draggingNewType);
 
-  if (configLoading) return <div className="flex items-center justify-center py-20 text-sm text-slate-500">Chargement du tableau de bord...</div>;
-  if (error) return <div className="text-sm text-rose-600">{error}</div>;
+  if (configLoading) return <DashboardSkeleton />;
+  if (error) return <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>;
 
   if (editMode) {
     const visibleDraft = draft.filter((w) => w.visible);
     return (
-      <div className="flex gap-6 h-[calc(100vh-9rem)]">
-        <aside className="w-72 shrink-0 rounded-2xl border border-slate-200/80 bg-white shadow-sm overflow-y-auto p-4">
-          <div className="mb-4">
-            <h2 className="text-sm font-semibold text-slate-900">Éléments</h2>
-            <p className="mt-1 text-xs text-slate-500">Glissez pour ajouter, ou saisissez les boutons ↑↓ pour réordonner</p>
+      <div className="flex flex-col gap-5 lg:h-[calc(100vh-9rem)] lg:flex-row">
+        <aside className="w-full shrink-0 overflow-y-auto rounded-lg border border-[#e2e6eb] bg-[#ffffff] p-4 lg:w-72 dark:border-[#232830] dark:bg-[#13161b]">
+          <div className="mb-3">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Widgets</h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Glissez pour ajouter à votre tableau de bord
+            </p>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {availableWidgetTypes.map(([type, meta]) => {
               const Icon = meta.icon;
               return (
-                <div key={type} draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', type); setDraggingNewType(type); setDraggingWidgetId(null); }} onDragEnd={resetDrag}
-                  className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 cursor-grab active:cursor-grabbing hover:border-blue-300 hover:bg-blue-50/50 transition-all select-none">
-                  <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${meta.iconBg}`}><Icon size={18} className={meta.iconColor} /></div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-slate-800 truncate">{meta.label}</p>
-                    <p className="text-xs text-slate-400">{meta.category === 'stat' ? 'Carte' : 'Section'}</p>
+                <div
+                  key={type}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = 'copy';
+                    e.dataTransfer.setData('text/plain', type);
+                    setDraggingNewType(type);
+                    setDraggingWidgetId(null);
+                  }}
+                  onDragEnd={resetDrag}
+                  className="flex cursor-grab select-none items-center gap-3 rounded-lg border border-slate-200 bg-white p-2.5 transition-colors hover:border-blue-300 hover:bg-blue-50/40 active:cursor-grabbing dark:border-slate-700 dark:bg-slate-900/50 dark:hover:border-blue-500/50"
+                >
+                  <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${meta.iconBg}`}>
+                    <Icon size={15} className={meta.iconColor} />
                   </div>
-                  <GripVertical size={16} className="shrink-0 text-slate-300" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-medium text-slate-800 dark:text-slate-100">{meta.label}</p>
+                    <p className="text-[11px] text-slate-400">{meta.category === 'stat' ? 'Indicateur' : 'Panneau'}</p>
+                  </div>
+                  <GripVertical size={14} className="shrink-0 text-slate-300" />
                 </div>
               );
             })}
           </div>
-          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <p className="text-xs font-medium text-slate-600 mb-2">Aperçu de la grille</p>
-            <div className="grid grid-cols-4 gap-1">
-              {visibleDraft.map((w) => {
-                const span = Math.min(w.colSpan || COLS, COLS);
-                const Icon = WIDGET_TYPES[w.type]?.icon || LayoutDashboard;
-                return (
-                  <div key={w.id} style={{ gridColumn: `span ${span}` }} className="rounded bg-blue-100 p-1 flex items-center justify-center">
-                    <Icon size={10} className="text-blue-600" />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
         </aside>
 
-        <div className="flex-1 flex flex-col min-w-0">
-          <div className="mb-4 flex items-center justify-between">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Édition du tableau de bord</h2>
-              <p className="text-sm text-slate-500">{visibleDraft.length} élément{visibleDraft.length > 1 ? 's' : ''} — glissez par la poignée pour réordonner</p>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                Personnalisation
+              </h2>
+              <p className="tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                {visibleDraft.length} widget{visibleDraft.length > 1 ? 's' : ''} actif{visibleDraft.length > 1 ? 's' : ''}
+              </p>
             </div>
-            <div className="flex items-center gap-3">
-              <button onClick={cancelEdit} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition-colors">
-                <ArrowLeft size={16} />Annuler
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={cancelEdit}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#d5dbe2] bg-[#ffffff] px-3.5 py-2 text-xs font-medium text-[#3e4852] hover:bg-[#f6f7f8] dark:border-[#2a303a] dark:bg-[#171b21] dark:text-[#e2e6eb] dark:hover:bg-[#1e232b]"
+              >
+                <ArrowLeft size={14} />
+                Annuler
               </button>
-              <button onClick={saveDraft} disabled={saving} className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:opacity-50 transition-colors">
-                <CheckCircle2 size={16} />{saving ? 'Enregistrement...' : 'Enregistrer'}
+              <button
+                type="button"
+                onClick={saveDraft}
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+              >
+                <CheckCircle2 size={14} />
+                {saving ? 'Enregistrement...' : 'Enregistrer'}
               </button>
             </div>
           </div>
 
-          <div ref={canvasRef} className="flex-1 overflow-y-auto rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/30 p-4"
+          <div
+            ref={canvasRef}
+            className="flex-1 overflow-y-auto rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/40 p-4 dark:border-slate-700 dark:bg-slate-900/30"
             onDragOver={handleCanvasDragOver}
             onDrop={handleCanvasDrop}
           >
             {visibleDraft.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full py-20">
-                <LayoutDashboard size={48} className="mb-4 text-slate-300" />
-                <p className="text-base font-medium text-slate-400">Glissez des widgets ici</p>
-                <p className="mt-1 text-sm text-slate-400">Prenez des éléments du panneau de gauche</p>
-              </div>
+              <EmptyState
+                icon={LayoutDashboard}
+                title="Aucun widget placé"
+                description="Glissez des éléments depuis la colonne de gauche pour composer votre vue."
+              />
             ) : (
               <div className="space-y-2">
                 {visibleDraft.map((w, idx) => {
@@ -625,11 +712,9 @@ const AdministrationDashboard = () => {
 
                   return (
                     <div key={w.id}>
-                      {showBefore && (
-                        <div className="h-1 rounded-full bg-blue-500 mx-4 mb-2 animate-pulse" />
-                      )}
+                      {showBefore && <div className="mx-2 mb-2 h-0.5 rounded-full bg-blue-500" />}
                       <div
-                        className={`flex items-stretch gap-0 rounded-2xl border bg-white shadow-sm transition-all ${isBeingDragged ? 'opacity-40 scale-[0.98]' : ''} ${dropTargetIdx === idx + 1 && dropPosition === 'after' ? 'ring-2 ring-blue-400' : ''}`}
+                        className={`flex items-stretch rounded-lg border border-[#e2e6eb] bg-[#ffffff] transition-opacity dark:border-[#232830] dark:bg-[#13161b] ${isBeingDragged ? 'opacity-40' : ''}`}
                         onDragOver={(e) => handleWidgetDragOver(e, idx)}
                         onDrop={(e) => { e.preventDefault(); e.stopPropagation(); handleCanvasDrop(e); }}
                       >
@@ -637,78 +722,54 @@ const AdministrationDashboard = () => {
                           draggable
                           onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', w.id); setDraggingWidgetId(w.id); setDraggingNewType(null); }}
                           onDragEnd={resetDrag}
-                          className="flex items-center justify-center w-10 shrink-0 cursor-grab active:cursor-grabbing rounded-l-2xl bg-slate-50 border-r border-slate-100 hover:bg-slate-100 transition-colors"
+                          className="flex w-9 shrink-0 cursor-grab items-center justify-center rounded-l-xl border-r border-slate-100 bg-slate-50 text-slate-400 hover:bg-slate-100 active:cursor-grabbing dark:border-slate-800 dark:bg-slate-900/50"
                         >
-                          <GripVertical size={16} className="text-slate-400" />
+                          <GripVertical size={15} />
                         </div>
-
-                        <div className="flex-1 min-w-0 p-3">
-                          <div className="flex items-center gap-3">
-                            <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${meta?.iconBg || 'bg-slate-100'}`}>
-                              <Icon size={16} className={meta?.iconColor || 'text-slate-600'} />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              {isEditingTitle ? (
-                                <input
-                                  autoFocus
-                                  value={w.title}
-                                  onChange={(e) => setTitle(w.id, e.target.value)}
-                                  onKeyDown={(e) => { if (e.key === 'Enter') setEditingTitleId(null); }}
-                                  onBlur={() => setEditingTitleId(null)}
-                                  className="w-full rounded-lg border border-blue-300 bg-blue-50 px-2 py-0.5 text-sm font-medium text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20"
-                                />
-                              ) : (
-                                <p className="text-sm font-medium text-slate-800 truncate">{w.title}</p>
-                              )}
-                              <p className="text-xs text-slate-400">{meta?.label} · {span === COLS ? '100%' : `${Math.round(span / COLS * 100)}%`}</p>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <button onClick={() => moveWidgetUp(w.id)} disabled={idx === 0}
-                                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
-                                title="Monter">
-                                <ArrowUp size={14} />
+                        <div className="flex flex-1 flex-wrap items-center gap-3 p-3 min-w-0">
+                          <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${meta?.iconBg || 'bg-slate-100'}`}>
+                            <Icon size={15} className={meta?.iconColor || 'text-slate-600'} />
+                          </div>
+                          <div className="min-w-[140px] flex-1">
+                            {isEditingTitle ? (
+                              <input
+                                autoFocus
+                                value={w.title}
+                                onChange={(e) => setTitle(w.id, e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') setEditingTitleId(null); }}
+                                onBlur={() => setEditingTitleId(null)}
+                                className="w-full rounded-md border border-blue-400 bg-blue-50 px-2 py-0.5 text-sm font-medium outline-none dark:bg-slate-900"
+                              />
+                            ) : (
+                              <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{w.title}</p>
+                            )}
+                            <p className="tabular-nums text-[11px] text-slate-400">{meta?.label} · {Math.round((span / COLS) * 100)}%</p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <button type="button" onClick={() => moveWidgetUp(w.id)} disabled={idx === 0} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-25 dark:hover:bg-slate-800" title="Monter"><ArrowUp size={13} /></button>
+                            <button type="button" onClick={() => moveWidgetDown(w.id)} disabled={idx === visibleDraft.length - 1} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-25 dark:hover:bg-slate-800" title="Descendre"><ArrowDown size={13} /></button>
+                            <span className="mx-1 h-4 w-px bg-slate-200 dark:bg-slate-700" />
+                            {[1, 2, 3, 4].map((s) => (
+                              <button
+                                key={s}
+                                type="button"
+                                onClick={() => setColSpan(w.id, s)}
+                                className={`tabular-nums rounded px-1.5 py-0.5 text-[10px] font-medium ${span === s ? 'bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300' : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                              >
+                                {s * 25}%
                               </button>
-                              <button onClick={() => moveWidgetDown(w.id)} disabled={idx === visibleDraft.length - 1}
-                                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
-                                title="Descendre">
-                                <ArrowDown size={14} />
-                              </button>
-                              <div className="w-px h-5 bg-slate-200 mx-1" />
-                              {[1, 2, 3, 4].map((s) => (
-                                <button key={s} onClick={() => setColSpan(w.id, s)}
-                                  className={`px-1.5 py-0.5 text-[10px] font-medium rounded transition-colors ${span === s ? 'bg-blue-100 text-blue-700' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'}`}>
-                                  {s === 4 ? '100%' : s === 3 ? '75%' : s === 2 ? '50%' : '25%'}
-                                </button>
-                              ))}
-                              <div className="w-px h-5 bg-slate-200 mx-1" />
-                              <button onClick={() => setEditingTitleId(isEditingTitle ? null : w.id)}
-                                className={`p-1 rounded-lg transition-colors ${isEditingTitle ? 'text-blue-600 bg-blue-50' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'}`}
-                                title="Modifier le titre">
-                                {isEditingTitle ? <CheckCircle2 size={14} /> : <Settings size={14} />}
-                              </button>
-                              <button onClick={() => toggleVisible(w.id)}
-                                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                                title={w.visible ? 'Masquer' : 'Afficher'}>
-                                {w.visible ? <EyeOff size={14} /> : <Eye size={14} />}
-                              </button>
-                              <button onClick={() => removeWidget(w.id)}
-                                className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                                title="Supprimer">
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
+                            ))}
+                            <span className="mx-1 h-4 w-px bg-slate-200 dark:bg-slate-700" />
+                            <button type="button" onClick={() => setEditingTitleId(isEditingTitle ? null : w.id)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800" title="Renommer"><Settings size={13} /></button>
+                            <button type="button" onClick={() => toggleVisible(w.id)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800" title="Masquer">{w.visible ? <EyeOff size={13} /> : <Eye size={13} />}</button>
+                            <button type="button" onClick={() => removeWidget(w.id)} className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15" title="Supprimer"><Trash2 size={13} /></button>
                           </div>
                         </div>
                       </div>
-                      {showAfter && idx === visibleDraft.length - 1 && (
-                        <div className="h-1 rounded-full bg-blue-500 mx-4 mt-2 animate-pulse" />
-                      )}
+                      {showAfter && idx === visibleDraft.length - 1 && <div className="mx-2 mt-2 h-0.5 rounded-full bg-blue-500" />}
                     </div>
                   );
                 })}
-                {isDragging && dropTargetIdx === visibleDraft.length && dropPosition === 'after' && (
-                  <div className="h-1 rounded-full bg-blue-500 mx-4 animate-pulse" />
-                )}
               </div>
             )}
           </div>
@@ -717,38 +778,184 @@ const AdministrationDashboard = () => {
     );
   }
 
+  const advanceDocRequest = (reqId, nextStatus) => {
+    setDocRequests((prev) => {
+      const updated = prev.map((r) => (r.id === reqId ? { ...r, status: nextStatus } : r));
+      saveDocRequests(updated);
+      return updated;
+    });
+    toast(nextStatus === 'ready' ? 'Document marqué comme prêt au retrait' : 'Demande prise en charge');
+  };
+
+  const pendingDocsCount = docRequests.filter((r) => r.status !== 'ready').length;
+
   return (
-    <div className="space-y-8">
-      <PageHeader title="Tableau de bord — Administration" description="Gestion académique et administrative des étudiants"
-        actions={
-          <div className="flex items-center gap-3">
-            <button onClick={enterEditMode} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition-colors">
-              <Settings size={16} />Personnaliser
-            </button>
-            <Link to="/students" className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700">
-              Gérer les étudiants<ArrowUpRight size={14} />
-            </Link>
+    <div className="space-y-4">
+      {/* Compact quick action strip */}
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#e2e6eb] bg-[#ffffff] px-4 py-2.5 dark:border-[#232830] dark:bg-[#13161b]">
+        <span className="text-sm font-semibold text-slate-900 dark:text-[#f3f4f6]">
+          Administration
+        </span>
+        <span className="hidden h-4 w-px bg-[#e2e6eb] sm:block dark:bg-[#232830]" />
+        <Link
+          to="/app/students"
+          className="inline-flex items-center gap-1.5 rounded-md bg-[#f6f7f8] px-2.5 py-1.5 text-xs font-medium text-[#3e4852] transition-colors hover:bg-[#eff1f4] dark:bg-[#171b21] dark:text-[#c5cbd3] dark:hover:bg-[#1e232b] dark:hover:text-white"
+        >
+          <Users size={13} />
+          Étudiants
+        </Link>
+        <Link
+          to="/app/documents"
+          className="inline-flex items-center gap-1.5 rounded-md bg-[#f6f7f8] px-2.5 py-1.5 text-xs font-medium text-[#3e4852] transition-colors hover:bg-[#eff1f4] dark:bg-[#171b21] dark:text-[#c5cbd3] dark:hover:bg-[#1e232b] dark:hover:text-white"
+        >
+          <FileText size={13} />
+          Formulaires FSB
+        </Link>
+        <Link
+          to="/app/candidates-management"
+          className="inline-flex items-center gap-1.5 rounded-md bg-[#f6f7f8] px-2.5 py-1.5 text-xs font-medium text-[#3e4852] transition-colors hover:bg-[#eff1f4] dark:bg-[#171b21] dark:text-[#c5cbd3] dark:hover:bg-[#1e232b] dark:hover:text-white"
+        >
+          <Briefcase size={13} />
+          Candidatures
+        </Link>
+        <button
+          type="button"
+          onClick={enterEditMode}
+          className="ms-auto inline-flex items-center gap-1.5 rounded-md border border-[#d5dbe2] px-3 py-1.5 text-xs font-medium text-[#3e4852] transition-colors hover:bg-[#f6f7f8] dark:border-[#2a303a] dark:text-[#c5cbd3] dark:hover:bg-[#1e232b]"
+        >
+          <Settings size={13} />
+          Personnaliser
+        </button>
+        <button
+          type="button"
+          onClick={launchRiskAgent}
+          disabled={riskAgentRunning}
+          className="inline-flex items-center gap-1.5 rounded-md bg-[#1d4ed8] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1e40af] disabled:opacity-50"
+        >
+          <Brain size={13} />
+          {riskAgentRunning ? 'Analyse…' : 'Analyse risque'}
+        </button>
+      </div>
+
+      {/* Live Operational Queue: Student Document Requests + Scolarité Deadlines */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <div className="overflow-hidden rounded-lg border border-[#e2e6eb] bg-[#ffffff] xl:col-span-8 dark:border-[#232830] dark:bg-[#13161b]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e6eb] px-5 py-3.5 dark:border-[#232830]">
+            <div>
+              <h2 className="text-[15px] font-semibold text-slate-900 dark:text-[#f3f4f6]">
+                File de traitement — Documents administratifs FSB
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-[#9ca3af]">
+                Demandes soumises par les étudiants (synchronisées avec l’espace étudiant)
+              </p>
+            </div>
+            <Badge variant={pendingDocsCount > 0 ? 'warning' : 'success'} dot>
+              {pendingDocsCount} en attente
+            </Badge>
           </div>
-        } />
-      {savedMsg && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-          <CheckCircle2 size={16} />Tableau de bord enregistré
+          {docRequests.length === 0 ? (
+            <EmptyState icon={FileText} title="Aucune demande" description="Toutes les demandes ont été traitées." />
+          ) : (
+            <div className="divide-y divide-[#e2e6eb] dark:divide-[#232830]">
+              {docRequests.slice(0, 5).map((req) => {
+                const meta = DOC_STATUS_LABELS[req.status] || DOC_STATUS_LABELS.submitted;
+                return (
+                  <div
+                    key={req.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-[#f6f7f8] dark:hover:bg-[#171b21]"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded bg-[#eff4ff] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#1d4ed8] dark:bg-[#1d4ed8]/15 dark:text-[#60a5fa]">
+                          {req.code}
+                        </span>
+                        <p className="truncate text-sm font-medium text-slate-900 dark:text-[#f3f4f6]">
+                          {req.title}
+                        </p>
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-[#9ca3af]">
+                        {req.studentName || 'Étudiant'} · {req.group || '—'} · CIN {req.cin || '—'} · {req.createdAt}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={meta.variant} dot>{meta.label}</Badge>
+                      {meta.next && (
+                        <button
+                          type="button"
+                          onClick={() => advanceDocRequest(req.id, meta.next)}
+                          className="rounded-md bg-[#1d4ed8] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#1e40af]"
+                        >
+                          {meta.nextLabel}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
-      )}
+
+        <div className="rounded-lg border border-[#e2e6eb] bg-[#ffffff] p-5 xl:col-span-4 dark:border-[#232830] dark:bg-[#13161b]">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold text-slate-900 dark:text-[#f3f4f6]">
+              Rappels & avis scolarité
+            </h2>
+            <Clock size={15} className="text-[#8b949e]" />
+          </div>
+          <div className="space-y-2.5">
+            {FSB_ANNOUNCEMENTS.slice(0, 3).map((a) => (
+              <div
+                key={a.id}
+                className="rounded-md border border-[#e2e6eb] bg-[#f6f7f8] p-3 dark:border-[#232830] dark:bg-[#171b21]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <Badge variant={a.badgeVariant}>{a.category}</Badge>
+                  <span className="font-mono text-[10px] text-slate-400 dark:text-[#6e7681]">
+                    {a.deadline ? `Éch. ${a.deadline}` : a.date}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs font-semibold leading-snug text-slate-900 dark:text-[#f3f4f6]">
+                  {a.title}
+                </p>
+              </div>
+            ))}
+            <div className="rounded-md border border-[#e2e6eb] bg-[#f6f7f8] p-3 text-[11px] text-[#64707d] dark:border-[#232830] dark:bg-[#101317] dark:text-[#848e9a]">
+              Guichet scolarité : <strong className="text-[#0f1419] dark:text-[#f1f3f5]">Lun–Ven · 08h30–13h00</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {activeList.length > 0 ? (
-        <div className="grid gap-5" style={{ gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))` }}>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
           {activeList.map((w) => {
-            const span = Math.min(w.colSpan || COLS, COLS);
-            return <div key={w.id} style={{ gridColumn: `span ${span}` }}>{renderWidgetContent(w)}</div>;
+            const span = Math.min(Math.max(w.colSpan || 1, 1), COLS);
+            return (
+              <div key={w.id} className={SPAN_CLASSES[span] || SPAN_CLASSES[1]}>
+                {renderWidgetContent(w)}
+              </div>
+            );
           })}
         </div>
-      ) : !configLoading ? (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-10 text-center shadow-sm">
-          <LayoutDashboard size={32} className="mx-auto mb-3 text-slate-300" />
-          <p className="text-sm text-slate-500">Aucun widget affiché</p>
-          <button onClick={enterEditMode} className="mt-3 text-sm font-medium text-blue-600 hover:text-blue-700">Personnaliser votre tableau de bord</button>
+      ) : (
+        <div className="rounded-lg border border-[#e2e6eb] bg-[#ffffff] dark:border-[#232830] dark:bg-[#13161b]">
+          <EmptyState
+            icon={LayoutDashboard}
+            title="Aucun widget affiché"
+            description="Ajoutez des indicateurs ou des listes pour personnaliser votre espace."
+            action={
+              <button
+                type="button"
+                onClick={enterEditMode}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+              >
+                Personnaliser le tableau de bord
+              </button>
+            }
+          />
         </div>
-      ) : null}
+      )}
     </div>
   );
 };
@@ -763,24 +970,31 @@ function SearchWidget({ navigate }) {
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm h-full">
-      <h2 className="mb-3 text-base font-semibold text-slate-900">Recherche rapide</h2>
-      <form onSubmit={handleSubmit}>
-        <div className="relative">
-          <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Nom, prénom, CIN, email..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 transition-colors focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-          />
+    <Panel title="Recherche rapide">
+      <form onSubmit={handleSubmit} className="flex h-full flex-col justify-between gap-3">
+        <div>
+          <p className="mb-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            Accédez rapidement à un dossier par nom, CIN ou adresse e-mail.
+          </p>
+          <div className="relative">
+            <Search size={15} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Nom, CIN, email..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 ps-9 pe-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100"
+            />
+          </div>
         </div>
-        <button type="submit" className="mt-3 w-full rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 transition-colors">
+        <button
+          type="submit"
+          className="w-full rounded-md bg-[#1d4ed8] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1e40af]"
+        >
           Rechercher
         </button>
       </form>
-    </div>
+    </Panel>
   );
 }
 

@@ -5,15 +5,20 @@ import { useAuth } from '../hooks/useAuth';
 const NotificationsContext = createContext(null);
 
 export const NotificationsProvider = ({ children }) => {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const userId = user?._id || user?.id;
   const [alerts, setAlerts] = useState([]);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !token) {
+      setAlerts([]);
+      return;
+    }
+    let cancelled = false;
     const load = async () => {
       try {
         const data = await apiGet(`/dashboard-config/alerts?userId=${userId}`);
+        if (cancelled || !Array.isArray(data)) return;
         setAlerts(data.map(a => ({
           id: a._id,
           title: a.titre,
@@ -24,11 +29,16 @@ export const NotificationsProvider = ({ children }) => {
           lu: a.read,
         })));
       } catch (err) {
-        console.error('Failed to load notifications:', err);
+        if (!cancelled) {
+          console.error('Failed to load notifications:', err);
+        }
       }
     };
     load();
-  }, [userId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, token]);
 
   const markAsRead = async (id) => {
     try {

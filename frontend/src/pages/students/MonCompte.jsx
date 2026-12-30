@@ -5,6 +5,19 @@ import { useNavigate } from 'react-router-dom';
 import { apiPost } from '../../api/client';
 import PageHeader from '../../components/ui/PageHeader';
 
+const ProfileBanner = ({ msg }) => {
+  if (!msg) return null;
+  const ok = msg.type === 'success';
+  return (
+    <div className={`flex items-center gap-2 rounded-xl px-4 py-3 text-sm ${
+      ok ? 'border border-emerald-200 bg-emerald-50 text-emerald-800' : 'border border-rose-200 bg-rose-50 text-rose-800'
+    }`}>
+      {ok ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+      {msg.text}
+    </div>
+  );
+};
+
 const MonCompte = () => {
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
@@ -68,19 +81,6 @@ const MonCompte = () => {
     } finally {
       setSavingPassword(false);
     }
-  };
-
-  const ProfileBanner = ({ msg }) => {
-    if (!msg) return null;
-    const ok = msg.type === 'success';
-    return (
-      <div className={`flex items-center gap-2 rounded-xl px-4 py-3 text-sm ${
-        ok ? 'border border-emerald-200 bg-emerald-50 text-emerald-800' : 'border border-rose-200 bg-rose-50 text-rose-800'
-      }`}>
-        {ok ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-        {msg.text}
-      </div>
-    );
   };
 
   return (

@@ -3,12 +3,15 @@ import PageHeader from '../components/ui/PageHeader';
 import Avatar from '../components/ui/Avatar';
 import Badge from '../components/ui/Badge';
 import { useAuth } from '../hooks/useAuth';
+import { useUI } from '../contexts/UIContext';
+import { TableSkeleton } from '../components/ui/Skeleton';
 import { apiGet, apiPost } from '../api/client';
 import { Search, Plus, Edit2, Trash2, GraduationCap, Download, X, Save } from 'lucide-react';
 import { downloadCSV } from '../utils/downloadCSV';
 
 const Notes = () => {
   const { can, user, role } = useAuth();
+  const { confirm, toast: showToast } = useUI();
   const [search, setSearch] = useState('');
   const [semester, setSemester] = useState('1');
   const [selectedGroup, setSelectedGroup] = useState('');
@@ -24,13 +27,7 @@ const Notes = () => {
   const [editModal, setEditModal] = useState({ open: false, note: null });
   const [editForm, setEditForm] = useState({ valeur: '', session: 'ordinaire', semestre: '1' });
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState(null);
   const [groupGrades, setGroupGrades] = useState({});
-
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
-  };
 
   const loadData = async () => {
     try {
@@ -94,7 +91,13 @@ const Notes = () => {
   });
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Voulez-vous vraiment supprimer cette note ?')) return;
+    const ok = await confirm({
+      title: 'Supprimer la note',
+      message: 'Voulez-vous vraiment supprimer cette note ?',
+      confirmLabel: 'Supprimer',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await apiPost(`/notes/${id}`, null, 'DELETE');
       showToast('Note supprimée');
@@ -177,23 +180,15 @@ const Notes = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-24">
-        <p className="text-slate-500 text-sm">Chargement...</p>
+      <div className="space-y-6">
+        <PageHeader title="Notes" description="Chargement des résultats académiques" />
+        <TableSkeleton rows={6} cols={5} />
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      {toast && (
-        <div className={`fixed right-6 top-6 z-50 flex items-center gap-3 rounded-xl px-5 py-3 text-sm font-medium shadow-lg transition-all ${
-          toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
-        }`}>
-          {toast.message}
-          <button onClick={() => setToast(null)} className="ml-1 rounded p-0.5 hover:bg-white/20"><X size={14} /></button>
-        </div>
-      )}
-
       {editModal.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => !saving && setEditModal({ open: false, note: null })}>
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
@@ -321,7 +316,7 @@ const Notes = () => {
                     </td>
                     {isTeacher && (
                       <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+                        <div className="flex items-center justify-end gap-2 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
                           <button onClick={() => handleEdit(n)} className="rounded-lg p-1.5 text-blue-600 hover:bg-blue-50" title="Modifier">
                             <Edit2 size={16} />
                           </button>

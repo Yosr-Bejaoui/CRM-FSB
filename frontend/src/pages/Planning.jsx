@@ -20,6 +20,16 @@ const Planning = () => {
   const [schedule, setSchedule] = useState([]);
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [weekOffset, setWeekOffset] = useState(0);
+
+  const weekLabel = (() => {
+    const now = new Date();
+    const day = now.getDay();
+    const diffToMonday = (day === 0 ? -6 : 1) - day;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() + diffToMonday + weekOffset * 7);
+    return `Semaine du ${monday.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`;
+  })();
 
   useEffect(() => {
     const load = async () => {
@@ -76,9 +86,9 @@ const Planning = () => {
               Exporter CSV
             </button>
             <div className="flex items-center gap-1 rounded-xl bg-white border border-slate-200 p-1 shadow-sm">
-              <button className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"><ChevronLeft size={18}/></button>
-              <span className="text-sm font-medium text-slate-700 px-2">Semaine du 12 Juin</span>
-              <button className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"><ChevronRight size={18}/></button>
+              <button type="button" onClick={() => setWeekOffset((w) => w - 1)} aria-label="Semaine précédente" className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"><ChevronLeft size={18}/></button>
+              <button type="button" onClick={() => setWeekOffset(0)} className="text-sm font-medium text-slate-700 px-2 hover:text-blue-600" title="Revenir à cette semaine">{weekLabel}</button>
+              <button type="button" onClick={() => setWeekOffset((w) => w + 1)} aria-label="Semaine suivante" className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"><ChevronRight size={18}/></button>
             </div>
           </div>
         }

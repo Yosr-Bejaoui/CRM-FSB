@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   Search, Plus, Download, MoreHorizontal,
   ChevronLeft, ChevronRight, Mail, Phone, Pencil, Trash2, X,
   SlidersHorizontal,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { useUI } from '../../contexts/UIContext';
 import PageHeader from '../../components/ui/PageHeader';
 import Badge from '../../components/ui/Badge';
 import Avatar from '../../components/ui/Avatar';
@@ -104,7 +105,9 @@ const renderStudentForm = (student, setStudent, onSubmit, loading, submitLabel, 
 
 const StudentList = () => {
   const { role, can } = useAuth();
-  const [search, setSearch] = useState('');
+  const { toast: showToast } = useUI();
+  const location = useLocation();
+  const [search, setSearch] = useState(location.state?.search || '');
   const [filter, setFilter] = useState(role === 'DIRECTION' ? 'risk' : 'all');
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -112,7 +115,6 @@ const StudentList = () => {
   const [openMenuId, setOpenMenuId] = useState(null);
   const [editingStudent, setEditingStudent] = useState(null);
   const [deletingStudent, setDeletingStudent] = useState(null);
-  const [toast, setToast] = useState(null);
   const [editLoading, setEditLoading] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const menuRef = useRef(null);
@@ -131,11 +133,6 @@ const StudentList = () => {
   const [fGroupe, setFGroupe] = useState('');
   const [fStatut, setFStatut] = useState('');
   const [showFilters, setShowFilters] = useState(false);
-
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
-  };
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -192,7 +189,7 @@ const StudentList = () => {
     anneeUniversitaire: student.anneeUniversitaire || '',
     status: student.statut || 'ACTIF',
     statut: student.statut || 'ACTIF',
-    grade: student.moyenne || '—',
+    grade: student.moyenne ?? '—',
     moyenne: student.moyenne ?? '',
   })), [students]);
 
@@ -323,17 +320,6 @@ const StudentList = () => {
 
   return (
     <div className="space-y-6">
-      {toast && (
-        <div className={`fixed right-6 top-6 z-50 flex items-center gap-3 rounded-xl px-5 py-3 text-sm font-medium shadow-lg transition-all ${
-          toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
-        }`}>
-          {toast.message}
-          <button onClick={() => setToast(null)} className="ml-1 rounded p-0.5 hover:bg-white/20">
-            <X size={14} />
-          </button>
-        </div>
-      )}
-
       {addingStudent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => !addLoading && setAddingStudent(false)}>
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
@@ -555,8 +541,8 @@ const StudentList = () => {
                   <td className="px-6 py-4"><Badge variant={statusVariant[student.status]}>{student.status}</Badge></td>
                   {can('students.view360') && (
                     <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                        <Link to={`/students/${student.id}`} className="rounded-lg px-3 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-50">
+                      <div className="flex items-center justify-end gap-1 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
+                        <Link to={`/app/students/${student.id}`} className="rounded-lg px-3 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-50">
                           Dossier 360°
                         </Link>
                         {(can('students.edit') || can('students.delete')) && (

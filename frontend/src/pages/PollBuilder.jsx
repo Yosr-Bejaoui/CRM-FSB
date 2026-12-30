@@ -5,6 +5,7 @@ import {
   Download,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { useUI } from '../contexts/UIContext';
 import { apiGet, apiPost } from '../api/client';
 import PageHeader from '../components/ui/PageHeader';
 import Badge from '../components/ui/Badge';
@@ -33,6 +34,7 @@ const emptyQuestion = () => ({
 
 const PollBuilder = () => {
   const { user } = useAuth();
+  const { toast, confirm } = useUI();
   const [polls, setPolls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState('list');
@@ -132,8 +134,20 @@ const PollBuilder = () => {
   };
 
   const deletePoll = async (poll) => {
-    if (!window.confirm('Supprimer ce sondage ?')) return;
-    try { await apiPost(`/polls/${poll._id}`, {}, 'DELETE'); loadPolls(); } catch {}
+    const ok = await confirm({
+      title: 'Supprimer le sondage',
+      message: `Voulez-vous vraiment supprimer « ${poll.titre} » ?`,
+      confirmLabel: 'Supprimer',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await apiPost(`/polls/${poll._id}`, {}, 'DELETE');
+      toast('Sondage supprimé');
+      loadPolls();
+    } catch (err) {
+      toast(err.message || 'Erreur lors de la suppression', 'error');
+    }
   };
 
   const viewStats = async (poll) => {

@@ -1,9 +1,5 @@
-const DEFAULT_API_URL = 'http://localhost:4000';
-const FALLBACK_API_URL = 'http://localhost:3001';
-const API_URLS = [import.meta.env.VITE_API_URL || DEFAULT_API_URL, FALLBACK_API_URL]
-  .map((url) => (url || '').replace(/\/$/, ''))
-  .filter(Boolean)
-  .filter((value, index, arr) => arr.indexOf(value) === index);
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const API_URLS = [API_BASE];
 
 const buildAuthUrl = (base, path) => `${base}/api/auth${path}`;
 

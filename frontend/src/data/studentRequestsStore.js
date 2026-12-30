@@ -23,7 +23,7 @@ const write = (key, value) => {
   }
 };
 
-const GATEWAY = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+const GATEWAY = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 let _getToken = null;
 

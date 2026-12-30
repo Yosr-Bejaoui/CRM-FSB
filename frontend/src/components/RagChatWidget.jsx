@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bot, Loader2, SendHorizontal, Sparkles, BookOpenText } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 const QUICK_PROMPTS = [
   'Quels documents sont utiles pour une demande administrative ?',

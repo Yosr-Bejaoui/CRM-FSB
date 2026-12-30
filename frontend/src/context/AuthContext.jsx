@@ -1,90 +1,52 @@
-import { useState, useMemo, useCallback, useEffect } from 'react';
-import { MOCK_USERS, ROLES, can } from '../config/roles';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { ROLES, can } from '../config/roles';
 import { AuthContext } from './authContext';
-import { getMe } from '../auth/auth';
 import { setTokenGetter as setUseApiTokenGetter } from '../hooks/useApi';
 import { setTokenGetter as setApiClientTokenGetter } from '../api/client';
 import { setTokenGetter as setStudentStoreTokenGetter } from '../data/studentRequestsStore';
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUserState] = useState(() => {
-    try {
-      const stored = localStorage.getItem('crm-user');
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
+  // Keep session state and Bearer token strictly in memory (no localStorage JWT persistence)
+  const [user, setUserState] = useState(null);
+  const [token, setToken] = useState(null);
+  const [booting, setBooting] = useState(false);
+  const tokenRef = useRef(null);
 
-  const [token, setToken] = useState(() => localStorage.getItem('crm-token'));
-  const [booting, setBooting] = useState(() => !!localStorage.getItem('crm-token'));
-
-  useEffect(() => {
-    const getter = () => token;
+  const registerTokenGetters = useCallback(() => {
+    const getter = () => tokenRef.current;
     setUseApiTokenGetter(getter);
     setApiClientTokenGetter(getter);
     setStudentStoreTokenGetter(getter);
-  }, [token]);
-
-  useEffect(() => {
-    if (!token) {
-      setUserState(null);
-      localStorage.removeItem('crm-user');
-      setBooting(false);
-      return;
-    }
-    let cancelled = false;
-    getMe(token)
-      .then((res) => {
-        if (cancelled) return;
-        const fresh = res?.user || res;
-        if (fresh?.role) {
-          setUserState(fresh);
-          localStorage.setItem('crm-user', JSON.stringify(fresh));
-        } else {
-          setUserState(null);
-          setToken(null);
-          localStorage.removeItem('crm-user');
-          localStorage.removeItem('crm-token');
-        }
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setUserState(null);
-        setToken(null);
-        localStorage.removeItem('crm-user');
-        localStorage.removeItem('crm-token');
-      })
-      .finally(() => {
-        if (!cancelled) setBooting(false);
-      });
-    return () => { cancelled = true; };
   }, []);
+
+  // Clean up any legacy token entries from prior versions and bind token getters on mount
+  useEffect(() => {
+    registerTokenGetters();
+    try {
+      localStorage.removeItem('crm-token');
+      localStorage.removeItem('crm-user');
+      sessionStorage.removeItem('crm-token');
+      sessionStorage.removeItem('crm-user');
+    } catch {
+      // ignore storage errors
+    }
+    setBooting(false);
+  }, [registerTokenGetters]);
 
   const setUser = useCallback((nextUser, nextToken) => {
-    setUserState(nextUser);
-    if (nextToken) {
+    if (nextToken !== undefined) {
+      // Update ref synchronously so child effects firing on the login render immediately have the Bearer token
+      tokenRef.current = nextToken;
+      registerTokenGetters();
       setToken(nextToken);
-      localStorage.setItem('crm-token', nextToken);
     }
-    if (nextUser) {
-      localStorage.setItem('crm-user', JSON.stringify(nextUser));
-    }
-  }, []);
+    setUserState(nextUser);
+  }, [registerTokenGetters]);
 
   const logout = useCallback(() => {
-    setUserState(null);
+    tokenRef.current = null;
     setToken(null);
-    localStorage.removeItem('crm-user');
-    localStorage.removeItem('crm-token');
-  }, []);
-
-  const switchRole = useCallback((role) => {
-    if (MOCK_USERS[role]) {
-      const mockUser = MOCK_USERS[role];
-      setUserState(mockUser);
-      localStorage.setItem('crm-user', JSON.stringify(mockUser));
-    }
+    setUserState(null);
   }, []);
 
   const value = useMemo(
@@ -95,13 +57,12 @@ export const AuthProvider = ({ children }) => {
       role: user?.role ?? null,
       setUser,
       logout,
-      switchRole,
       can: (permission) => (user ? can(user.role, permission) : false),
       isStudent: user?.role === ROLES.ETUDIANT,
       isTeacher: user?.role === ROLES.ENSEIGNANT,
       isAdmin: user?.role === ROLES.ADMIN,
     }),
-    [user, token, booting, setUser, logout, switchRole],
+    [user, token, booting, setUser, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -3,7 +3,16 @@ import PageHeader from '../components/ui/PageHeader';
 import Badge from '../components/ui/Badge';
 import { Search, Upload, Download, FileText, Trash2, X } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { apiGet, apiPost } from '../api/client';
+import { useUI } from '../contexts/UIContext';
+import { useLanguage } from '../contexts/LanguageContext';
+import { TableSkeleton } from '../components/ui/Skeleton';
+import OfficialDocsModal from '../components/OfficialDocsModal';
+import {
+  FSB_USEFUL_DOCUMENTS,
+  loadDocRequests,
+  saveDocRequests,
+} from '../data/fsbPortalData';
+import { apiGet, apiPost, apiDelete } from '../api/client';
 import { downloadCSV } from '../utils/downloadCSV';
 import { generateDocumentPdf } from '../utils/pdfDownload';
 
@@ -15,27 +24,30 @@ const DOC_TYPES = [
 ];
 
 const Documents = () => {
-  const { can } = useAuth();
+  const { user, can } = useAuth();
+  const { confirm, toast: showToast } = useUI();
+  const { lang, pick } = useLanguage();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [docs, setDocs] = useState([]);
   const [candidats, setCandidats] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [selectedOfficialDoc, setSelectedOfficialDoc] = useState(null);
+  const [showOfficialTemplates, setShowOfficialTemplates] = useState(true);
 
   const [showImportModal, setShowImportModal] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
   const [importType, setImportType] = useState('RELEVE_NOTES');
   const [importCandidatId, setImportCandidatId] = useState('');
   const [importing, setImporting] = useState(false);
-  const [toast, setToast] = useState(null);
   const fileInputRef = useRef(null);
 
-  const canManage = can('documents.manage');
-
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
+  const handleSubmitOfficialRequest = (req) => {
+    const existing = loadDocRequests();
+    saveDocRequests([req, ...existing]);
   };
+
+  const canManage = can('documents.manage');
 
   const loadDocs = async () => {
     try {
@@ -46,13 +58,14 @@ const Documents = () => {
       for (const c of studs) {
         for (const doc of (c.documents || [])) {
           allDocs.push({
-            id: doc._id,
+            id: doc._id || doc.id,
+            candidatId: c.id || c._id,
             rawType: doc.type,
             title: doc.type.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase()),
             category: doc.type === 'RELEVE_NOTES' ? 'Académique' : doc.type === 'ATTESTATION' ? 'Administratif' : doc.type === 'CONVENTION' ? 'Stages' : 'Académique',
             date: new Date(doc.dateGeneration).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }),
             status: 'Validé',
-            size: `${(Math.random() * 4 + 0.5).toFixed(1)} MB`,
+            size: doc.size || '1.0 MB',
             candidatName: `${c.prenom} ${c.nom}`,
             fichierURL: doc.fichierURL,
           });
@@ -74,9 +87,20 @@ const Documents = () => {
     return matchesSearch && matchesCategory;
   });
 
-  const handleDelete = (id) => {
-    if (window.confirm('Voulez-vous vraiment supprimer ce document ?')) {
-      setDocs(docs.filter(d => d.id !== id));
+  const handleDelete = async (doc) => {
+    const ok = await confirm({
+      title: 'Supprimer le document',
+      message: `Voulez-vous vraiment supprimer « ${doc.title} » ?`,
+      confirmLabel: 'Supprimer',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await apiDelete(`/candidats/${doc.candidatId}/documents/${doc.id}`);
+      setDocs((prev) => prev.filter((d) => !(d.id === doc.id && d.candidatId === doc.candidatId)));
+      showToast('Document supprimé');
+    } catch (err) {
+      showToast(err.message || 'Erreur lors de la suppression', 'error');
     }
   };
 
@@ -120,25 +144,15 @@ const Documents = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-24">
-        <p className="text-sm text-slate-500">Chargement...</p>
+      <div className="space-y-6">
+        <PageHeader title="Documents" description="Gestion et archivage des documents académiques" />
+        <TableSkeleton rows={5} cols={4} />
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      {toast && (
-        <div className={`fixed right-6 top-6 z-50 flex items-center gap-3 rounded-xl px-5 py-3 text-sm font-medium shadow-lg transition-all ${
-          toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
-        }`}>
-          {toast.message}
-          <button onClick={() => setToast(null)} className="ml-1 rounded p-0.5 hover:bg-white/20">
-            <X size={14} />
-          </button>
-        </div>
-      )}
-
       {showImportModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => !importing && setShowImportModal(false)}>
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
@@ -197,16 +211,69 @@ const Documents = () => {
         }
       />
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-        <div className="flex flex-col gap-4 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Official bilingual FSB templates */}
+      <div className="overflow-hidden rounded-lg border border-[#e2e6eb] bg-[#ffffff] dark:border-[#232830] dark:bg-[#13161b]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              {lang === 'ar'
+                ? 'الاستمارات الرسمية لكلية العلوم ببنزرت (7 نماذج)'
+                : 'Modèles & Demandes officielles FSB (7 formulaires)'}
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {lang === 'ar'
+                ? 'حمّل بصيغة PDF أو أودع مطلباً مباشراً لدى مصلحة الشؤون الطلابية.'
+                : 'Pré-remplissez vos formulaires officiels bilingues en PDF ou soumettez une demande.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowOfficialTemplates((v) => !v)}
+            className="text-xs font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400"
+          >
+            {showOfficialTemplates
+              ? lang === 'ar' ? 'إخفاء' : 'Masquer'
+              : lang === 'ar' ? 'عرض' : 'Afficher'}
+          </button>
+        </div>
+
+        {showOfficialTemplates && (
+          <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+            {FSB_USEFUL_DOCUMENTS.map((doc) => (
+              <button
+                key={doc.id}
+                type="button"
+                onClick={() => setSelectedOfficialDoc(doc)}
+                className="flex flex-col items-start justify-between rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-start transition-colors hover:border-blue-300 hover:bg-blue-50/30 dark:border-slate-800 dark:bg-slate-900/40 dark:hover:border-blue-500/40"
+              >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-semibold text-blue-700 dark:text-blue-400">
+                    {doc.code}
+                  </span>
+                  <span className="text-[10px] text-slate-400">{doc.delay}</span>
+                </div>
+                <p className="mt-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  {pick(doc, 'title')}
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  {lang === 'ar' ? doc.title : doc.titleAr}
+                </p>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="overflow-hidden rounded-lg border border-[#e2e6eb] bg-[#ffffff] dark:border-[#232830] dark:bg-[#13161b]">
+        <div className="flex flex-col gap-4 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
           <div className="relative max-w-md flex-1">
-            <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={16} className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Rechercher un document..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 ps-10 pe-4 text-sm focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -249,7 +316,7 @@ const Documents = () => {
                     <Download size={18} />
                   </button>
                   {canManage && (
-                    <button onClick={() => handleDelete(doc.id)} className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 transition-colors" title="Supprimer">
+                    <button onClick={() => handleDelete(doc)} className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 transition-colors" title="Supprimer">
                       <Trash2 size={18} />
                     </button>
                   )}
@@ -263,6 +330,13 @@ const Documents = () => {
           )}
         </div>
       </div>
+
+      <OfficialDocsModal
+        doc={selectedOfficialDoc}
+        user={user}
+        onClose={() => setSelectedOfficialDoc(null)}
+        onSubmitRequest={handleSubmitOfficialRequest}
+      />
     </div>
   );
 };

@@ -1,65 +1,87 @@
 import { useState } from 'react';
-import { ChevronDown, Shield } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ChevronDown, LogOut, Settings, User } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { ROLE_LABELS, ROLES } from '../config/roles';
+import { ROLE_LABELS } from '../config/roles';
 
-const ROLE_EMAILS = {
-  [ROLES.ETUDIANT]: 'amira.trabelsi@fsb.tn',
-  [ROLES.ENSEIGNANT]: 'karim.benali@fsb.tn',
-  [ROLES.ADMIN]: 'admin@fsb.tn',
-  [ROLES.AGENT_ADMINISTRATIF]: 'salma.trabelsi@fsb.tn',
-  [ROLES.CHEF_DEPARTEMENT]: 'hichem.mansouri@fsb.tn',
-  [ROLES.DIRECTION]: 'nadia.gharbi@fsb.tn',
-  [ROLES.CANDIDAT]: 'ahmed.bensalah@gmail.com',
-};
-
-const RoleSwitcher = () => {
-  const { user, switchRole } = useAuth();
+const RoleSwitcher = ({ collapsed = false }) => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
-  const initials = `${user.prenom?.[0] ?? ''}${user.nom?.[0] ?? ''}`.toUpperCase();
+  if (!user) return null;
+  const initials = `${user.prenom?.[0] ?? ''}${user.nom?.[0] ?? ''}`.toUpperCase() || 'FS';
+
+  const handleLogout = () => {
+    setOpen(false);
+    logout();
+    navigate('/login');
+  };
 
   return (
     <div className="relative">
       <button
-        onClick={() => setOpen(!open)}
-        className="flex w-full items-center gap-3 rounded-xl bg-white/5 p-3 transition-colors hover:bg-white/10"
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        title={collapsed ? `${user.prenom} ${user.nom}` : undefined}
+        className={`flex w-full items-center rounded-md transition-colors hover:bg-[#f4f6f8] dark:hover:bg-[#191d24] ${
+          collapsed ? 'justify-center p-1.5' : 'gap-2.5 px-2 py-1.5'
+        }`}
       >
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-purple-600 text-xs font-bold">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0f1419] text-[10px] font-semibold text-white dark:bg-[#2a303a] dark:text-[#f1f3f5]">
           {initials}
         </div>
-        <div className="min-w-0 flex-1 text-left">
-          <p className="truncate text-sm font-medium text-white">
-            {user.prenom} {user.nom}
-          </p>
-          <p className="truncate text-xs text-slate-400">{ROLE_LABELS[user.role]}</p>
-        </div>
-        <ChevronDown size={14} className={`text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+        {!collapsed && (
+          <>
+            <div className="min-w-0 flex-1 text-left">
+              <p className="truncate text-[13px] font-medium text-[#0f1419] dark:text-[#f1f3f5]">
+                {user.prenom} {user.nom}
+              </p>
+              <p className="truncate text-[11px] text-[#64707d] dark:text-[#848e9a]">
+                {ROLE_LABELS[user.role] || user.role}
+              </p>
+            </div>
+            <ChevronDown
+              size={14}
+              className={`shrink-0 text-[#7b8794] transition-transform ${open ? 'rotate-180' : ''}`}
+            />
+          </>
+        )}
       </button>
 
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute bottom-full left-0 right-0 z-50 mb-2 overflow-hidden rounded-xl border border-white/10 bg-slate-800 shadow-xl">
-            <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
-              <Shield size={14} className="text-blue-400" />
-              <span className="text-xs font-medium text-slate-300">Changer de profil (démo)</span>
-            </div>
-            {Object.values(ROLES).map((role) => (
-              <button
-                key={role}
-                onClick={() => {
-                  switchRole(role);
-                  setOpen(false);
-                }}
-                className={`flex w-full flex-col px-3 py-2.5 text-left transition-colors hover:bg-white/5 ${
-                  user.role === role ? 'bg-blue-500/10' : ''
-                }`}
-              >
-                <span className="text-sm font-medium text-white">{ROLE_LABELS[role]}</span>
-                <span className="text-xs text-slate-400">{ROLE_EMAILS[role] || role}</span>
-              </button>
-            ))}
+          <div
+            className={`fsb-popover-in absolute bottom-full z-50 mb-2 overflow-hidden rounded-lg border border-[#e2e6eb] bg-[#ffffff] p-1 shadow-lg dark:border-[#2a303a] dark:bg-[#171b21] ${
+              collapsed ? 'left-0 w-48' : 'left-0 right-0'
+            }`}
+          >
+            <Link
+              to="/app/mon-compte"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium text-[#3e4852] transition-colors hover:bg-[#f4f6f8] hover:text-[#0f1419] dark:text-[#c5cbd3] dark:hover:bg-[#1e232b] dark:hover:text-white"
+            >
+              <User size={14} className="text-[#7b8794]" />
+              Mon compte
+            </Link>
+            <Link
+              to="/app/settings"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium text-[#3e4852] transition-colors hover:bg-[#f4f6f8] hover:text-[#0f1419] dark:text-[#c5cbd3] dark:hover:bg-[#1e232b] dark:hover:text-white"
+            >
+              <Settings size={14} className="text-[#7b8794]" />
+              Paramètres
+            </Link>
+            <div className="my-1 border-t border-[#e2e6eb] dark:border-[#232830]" />
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
+            >
+              <LogOut size={14} />
+              Se déconnecter
+            </button>
           </div>
         </>
       )}

@@ -5,6 +5,7 @@ import {
   Save, Eye, Send, BarChart3, X, ArrowUpRight, Download,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { useUI } from '../contexts/UIContext';
 import { apiGet, apiPost } from '../api/client';
 import PageHeader from '../components/ui/PageHeader';
 import Badge from '../components/ui/Badge';
@@ -48,6 +49,7 @@ const emptyField = () => ({
 
 const FormBuilder = () => {
   const { user } = useAuth();
+  const { toast, confirm } = useUI();
   const [forms, setForms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState('list');
@@ -162,11 +164,20 @@ const FormBuilder = () => {
   };
 
   const deleteForm = async (form) => {
-    if (!window.confirm('Supprimer ce formulaire ?')) return;
+    const ok = await confirm({
+      title: 'Supprimer le formulaire',
+      message: `Voulez-vous vraiment supprimer « ${form.titre} » ?`,
+      confirmLabel: 'Supprimer',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await apiPost(`/forms/${form._id}`, {}, 'DELETE');
+      toast('Formulaire supprimé');
       loadForms();
-    } catch { /* silent */ }
+    } catch (err) {
+      toast(err.message || 'Erreur lors de la suppression', 'error');
+    }
   };
 
   const viewStats = async (form) => {

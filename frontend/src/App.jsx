@@ -1,6 +1,8 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { useAuth } from './hooks/useAuth';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
+import LandingPage from './pages/LandingPage';
 import Dashboard from './pages/Dashboard';
 import StudentList from './pages/students/StudentList';
 import StudentProfile360 from './pages/students/StudentProfile360';
@@ -36,15 +38,26 @@ import PollResponse from './pages/PollResponse';
 import PlanningSection from './pages/PlanningSection';
 import CandidatesManagement from './pages/CandidatesManagement';
 
+const HomeRoute = () => {
+  const { user, booting, role } = useAuth();
+  if (booting) return null;
+  if (user) {
+    return <Navigate to={role === 'PARTENAIRE' ? '/app/partner/offers' : '/app'} replace />;
+  }
+  return <LandingPage />;
+};
+
 function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/" element={<HomeRoute />} />
+        <Route path="/accueil" element={<LandingPage />} />
         <Route path="/login" element={<Login />} />
 
-        <Route path="/" element={<Layout />}>
+        <Route element={<Layout />}>
           <Route
-            index
+            path="dashboard"
             element={
               <ProtectedRoute permissions={['dashboard.view']}>
                 <Dashboard />

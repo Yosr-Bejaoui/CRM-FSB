@@ -4,7 +4,8 @@ import Avatar from '../components/ui/Avatar';
 import Badge from '../components/ui/Badge';
 import { Search, Plus, Edit2, Trash2, Shield, Mail, Phone, MoreHorizontal, Check, X, Info, Download } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { apiGet } from '../api/client';
+import { useUI } from '../contexts/UIContext';
+import { apiGet, apiPost, apiPut, apiDelete } from '../api/client';
 import { downloadCSV } from '../utils/downloadCSV';
 
 const roleColors = {
@@ -28,6 +29,7 @@ function getDepartment(role) {
 
 const Users = () => {
   const { can } = useAuth();
+  const { confirm, toast } = useUI();
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [users, setUsers] = useState([]);
@@ -36,6 +38,7 @@ const Users = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState('add');
   const [currentUser, setCurrentUser] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   const canManage = can('users.manage');
 
@@ -44,28 +47,35 @@ const Users = () => {
       try {
         const [usersData, studentsData] = await Promise.all([apiGet('/users'), apiGet('/students')]);
         const allUsers = [
-          ...usersData.map(u => ({
-            id: u.id,
-            name: `${u.prenom} ${u.nom}`,
+          ...(Array.isArray(usersData) ? usersData : []).map(u => ({
+            id: u.id || u._id,
+            source: 'user',
+            nom: u.nom || '',
+            prenom: u.prenom || '',
+            name: `${u.prenom || ''} ${u.nom || ''}`.trim(),
             email: u.email,
             phone: u.telephone || '—',
             role: (u.role || '').toUpperCase(),
-            department: getDepartment(u.role),
-            status: u.statut ? 'Actif' : 'Inactif',
+            department: u.departement || getDepartment(u.role),
+            status: u.statut === false ? 'Inactif' : 'Actif',
           })),
-          ...studentsData.map(s => ({
-            id: s.id,
-            name: `${s.prenom} ${s.nom}`,
+          ...(Array.isArray(studentsData) ? studentsData : []).map(s => ({
+            id: s.id || s._id,
+            source: 'student',
+            nom: s.nom || '',
+            prenom: s.prenom || '',
+            name: `${s.prenom || ''} ${s.nom || ''}`.trim(),
             email: s.email,
             phone: s.telephone || '—',
             role: 'ETUDIANT',
             department: s.specialite || '—',
-            status: s.statut === 'actif' ? 'Actif' : s.statut === 'suspendu' ? 'Suspendu' : 'Actif',
+            status: (s.statut || '').toUpperCase() === 'INACTIF' || (s.statut || '').toLowerCase() === 'suspendu' ? 'Inactif' : 'Actif',
           })),
         ];
         setUsers(allUsers);
       } catch (err) {
         console.error('Failed to load users:', err);
+        toast(err.message || 'Impossible de charger les utilisateurs', 'error');
       } finally {
         setLoading(false);
       }
@@ -99,9 +109,24 @@ const Users = () => {
     return matchesSearch && matchesRole;
   });
 
-  const handleDelete = (id) => {
-    if (window.confirm('Voulez-vous vraiment désactiver cet utilisateur ?')) {
-      setUsers(users.map(u => u.id === id ? { ...u, status: 'Inactif' } : u));
+  const handleDelete = async (user) => {
+    const ok = await confirm({
+      title: 'Désactiver le compte',
+      message: `Voulez-vous vraiment désactiver ${user.name} ?`,
+      confirmLabel: 'Désactiver',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      if (user.source === 'student') {
+        await apiPut(`/students/${user.id}`, { statut: 'INACTIF' });
+      } else {
+        await apiDelete(`/users/${user.id}`);
+      }
+      setUsers((prev) => prev.map((u) => (u.id === user.id && u.source === user.source ? { ...u, status: 'Inactif' } : u)));
+      toast('Utilisateur désactivé');
+    } catch (err) {
+      toast(err.message || 'Erreur lors de la désactivation', 'error');
     }
   };
 
@@ -110,19 +135,77 @@ const Users = () => {
     if (mode === 'edit' && user) {
       setCurrentUser(user);
     } else {
-      setCurrentUser({ name: '', email: '', phone: '', role: 'ENSEIGNANT', department: 'Informatique', status: 'Actif' });
+      setCurrentUser({ source: 'user', name: '', email: '', phone: '', role: 'ENSEIGNANT', department: 'Informatique', status: 'Actif' });
     }
     setIsModalOpen(true);
   };
 
-  const handleSaveUser = (e) => {
+  const handleSaveUser = async (e) => {
     e.preventDefault();
-    if (modalMode === 'add') {
-      setUsers([...users, { ...currentUser, id: Date.now() }]);
-    } else {
-      setUsers(users.map(u => u.id === currentUser.id ? currentUser : u));
+    const parts = currentUser.name.trim().split(/\s+/);
+    const prenom = parts.length > 1 ? parts[0] : currentUser.prenom || '—';
+    const nom = parts.length > 1 ? parts.slice(1).join(' ') : parts[0];
+    const telephone = currentUser.phone === '—' ? '' : currentUser.phone;
+    const isActive = currentUser.status === 'Actif';
+
+    setSaving(true);
+    try {
+      if (modalMode === 'add') {
+        const created = await apiPost('/users', {
+          nom,
+          prenom,
+          email: currentUser.email.trim(),
+          telephone,
+          role: currentUser.role,
+          departement: currentUser.department,
+          statut: isActive,
+        });
+        setUsers((prev) => [
+          ...prev,
+          {
+            id: created.id || created._id,
+            source: 'user',
+            nom: created.nom,
+            prenom: created.prenom,
+            name: `${created.prenom} ${created.nom}`.trim(),
+            email: created.email,
+            phone: created.telephone || '—',
+            role: (created.role || '').toUpperCase(),
+            department: created.departement || getDepartment(created.role),
+            status: created.statut === false ? 'Inactif' : 'Actif',
+          },
+        ]);
+        toast('Utilisateur créé avec succès');
+      } else if (currentUser.source === 'student') {
+        await apiPut(`/students/${currentUser.id}`, {
+          nom,
+          prenom,
+          email: currentUser.email.trim(),
+          telephone,
+          specialite: currentUser.department,
+          statut: isActive ? 'ACTIF' : 'INACTIF',
+        });
+        setUsers((prev) => prev.map((u) => (u.id === currentUser.id && u.source === 'student' ? { ...currentUser, nom, prenom } : u)));
+        toast('Étudiant mis à jour');
+      } else {
+        await apiPut(`/users/${currentUser.id}`, {
+          nom,
+          prenom,
+          email: currentUser.email.trim(),
+          telephone,
+          role: currentUser.role,
+          departement: currentUser.department,
+          statut: isActive,
+        });
+        setUsers((prev) => prev.map((u) => (u.id === currentUser.id && u.source === 'user' ? { ...currentUser, nom, prenom } : u)));
+        toast('Utilisateur mis à jour');
+      }
+      setIsModalOpen(false);
+    } catch (err) {
+      toast(err.message || "Erreur lors de l'enregistrement", 'error');
+    } finally {
+      setSaving(false);
     }
-    setIsModalOpen(false);
   };
 
   const handleExport = () => {
@@ -222,11 +305,11 @@ const Users = () => {
                     <Badge variant={u.status === 'Actif' ? 'success' : 'neutral'}>{u.status}</Badge>
                   </td>
                   <td className="px-6 py-4 text-right">
-                    <div className="flex items-center justify-end gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+                    <div className="flex items-center justify-end gap-2 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
                       <button onClick={() => handleOpenModal('edit', u)} className="rounded-lg p-1.5 text-blue-600 hover:bg-blue-50" title="Modifier">
                         <Edit2 size={16} />
                       </button>
-                      <button onClick={() => handleDelete(u.id)} disabled={u.status === 'Inactif'} className={`rounded-lg p-1.5 ${u.status === 'Inactif' ? 'text-slate-300 cursor-not-allowed' : 'text-rose-600 hover:bg-rose-50'}`} title="Désactiver">
+                      <button onClick={() => handleDelete(u)} disabled={u.status === 'Inactif'} className={`rounded-lg p-1.5 ${u.status === 'Inactif' ? 'text-slate-300 cursor-not-allowed' : 'text-rose-600 hover:bg-rose-50'}`} title="Désactiver">
                         <Trash2 size={16} />
                       </button>
                     </div>
@@ -303,9 +386,9 @@ const Users = () => {
                 <button type="button" onClick={() => setIsModalOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
                   Annuler
                 </button>
-                <button type="submit" className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
+                <button type="submit" disabled={saving} className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">
                   <Check size={16} />
-                  Enregistrer
+                  {saving ? 'Enregistrement…' : 'Enregistrer'}
                 </button>
               </div>
             </form>

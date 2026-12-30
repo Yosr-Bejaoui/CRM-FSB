@@ -2,9 +2,11 @@ import { useState, useEffect } from 'react';
 import { Plus, Trash2, Edit } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader';
 import { useApi } from '../../hooks/useApi';
+import { useUI } from '../../contexts/UIContext';
 
 const RoomManagement = () => {
   const api = useApi();
+  const { toast, confirm } = useUI();
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -43,12 +45,20 @@ const RoomManagement = () => {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Voulez-vous vraiment supprimer cette salle ?')) return;
+    const ok = await confirm({
+      title: 'Supprimer la salle',
+      message: 'Voulez-vous vraiment supprimer cette salle ?',
+      confirmLabel: 'Supprimer',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api.delete(`/api/rooms/${id}`);
+      toast('Salle supprimée');
       fetchRooms();
     } catch (err) {
       setError(err.message);
+      toast(err.message || 'Erreur lors de la suppression', 'error');
     }
   };
 

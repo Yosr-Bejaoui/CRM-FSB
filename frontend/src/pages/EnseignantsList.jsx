@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useApi } from '../hooks/useApi';
+import { useUI } from '../contexts/UIContext';
 import PageHeader from '../components/ui/PageHeader';
 import { Plus, Edit2, Trash2, Mail, Phone, Book } from 'lucide-react';
 import Badge from '../components/ui/Badge';
@@ -8,6 +9,7 @@ const emptyForm = { nom: '', prenom: '', email: '', motDePasse: '', grade: '', c
 
 export default function EnseignantsList() {
   const api = useApi();
+  const { toast, confirm } = useUI();
   const [enseignants, setEnseignants] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -42,23 +44,32 @@ export default function EnseignantsList() {
     try {
       if (editing) {
         await api.patch(`/api/enseignants/${editing._id}`, form);
+        toast('Enseignant mis à jour');
       } else {
         await api.post('/api/enseignants', form);
+        toast('Enseignant ajouté');
       }
       setModalOpen(false);
       fetchEnseignants();
     } catch (e) {
-      alert('Erreur : ' + e.message);
+      toast('Erreur : ' + e.message, 'error');
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Supprimer cet enseignant ?')) return;
+    const ok = await confirm({
+      title: 'Supprimer l’enseignant',
+      message: 'Voulez-vous vraiment supprimer cet enseignant ?',
+      confirmLabel: 'Supprimer',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api.delete(`/api/enseignants/${id}`);
+      toast('Enseignant supprimé');
       fetchEnseignants();
     } catch (e) {
-      alert('Erreur : ' + e.message);
+      toast('Erreur : ' + e.message, 'error');
     }
   };
 

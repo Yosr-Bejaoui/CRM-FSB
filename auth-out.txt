@@ -1,2 +1,0 @@
-◇ injected env (2) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
-Auth Service → http://localhost:3001
